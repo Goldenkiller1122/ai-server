@@ -1,0 +1,2143 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Server 研發流程管理系統</title>
+<style>
+:root {
+  --bg:#081120; --surface:#0f1b2d; --surface2:#13233a; --surface3:#172a45;
+  --border:#28405f; --text:#ecf3ff; --muted:#9db0ca;
+  --accent:#5b8cff; --accent2:#3f73f0; --accentSoft:rgba(91,140,255,.14);
+  --success:#22c55e; --warning:#fbbf24; --danger:#ef4444;
+  --shadow:0 18px 38px rgba(0,0,0,.22); --radius:14px;
+  --font:"Segoe UI","Microsoft JhengHei",system-ui,sans-serif;
+}
+* { box-sizing:border-box; }
+html, body {
+  margin:0; min-height:100%;
+  font-family:var(--font); color:var(--text);
+  background:
+    radial-gradient(circle at top right, rgba(91,140,255,.12), transparent 24%),
+    linear-gradient(180deg, #081120 0%, #07101d 100%);
+}
+body { line-height:1.55; }
+button, select, input, textarea { font:inherit; }
+.app-header {
+  position:sticky; top:0; z-index:20;
+  display:flex; align-items:center; justify-content:space-between; gap:1rem;
+  padding:1rem 1.2rem; border-bottom:1px solid var(--border);
+  background:rgba(7,16,29,.9); backdrop-filter:blur(12px);
+  box-shadow:0 10px 30px rgba(0,0,0,.18);
+  overflow-x:auto; overflow-y:hidden;
+}
+.brand { flex:0 0 auto; }
+.brand h1 { margin:0; font-size:1.1rem; }
+.brand .sub { margin-top:.2rem; color:var(--muted); font-size:.82rem; }
+.role-bar {
+  display:flex; align-items:center; gap:.7rem; min-width:max-content; flex-wrap:nowrap;
+}
+.role-bar > *, .role-bar span, .role-bar label, .role-bar select, .role-bar button { flex:0 0 auto; }
+.role-bar label { color:var(--muted); font-size:.84rem; }
+.control-group {
+  display:flex; align-items:center; gap:.4rem; padding:.35rem .45rem;
+  border:1px solid rgba(255,255,255,.03); background:rgba(255,255,255,.02);
+  border-radius:12px;
+}
+select, button, input[type="text"], input[type="date"], textarea {
+  border:1px solid #36557d;
+  background:linear-gradient(180deg,#142641 0%, #0f1b2d 100%);
+  color:#eef4ff; border-radius:10px;
+}
+select, input[type="text"], input[type="date"], textarea { padding:.58rem .78rem; }
+select, select option, select optgroup {
+  background:#0f1b2d;
+  color:#eef4ff;
+}
+select option:hover {
+  background:#1f3a63;
+  color:#ffffff;
+}
+select option:checked,
+select option:selected {
+  background:#2f6fe8;
+  color:#ffffff;
+}
+select:focus, button:focus, input:focus, textarea:focus {
+  outline:none;
+  border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(91,140,255,.18);
+}
+button {
+  padding:.58rem .82rem; cursor:pointer;
+  transition:transform .15s ease,border-color .15s ease, box-shadow .15s ease;
+}
+button:hover { transform:translateY(-1px); border-color:var(--accent); }
+button.primary {
+  background:linear-gradient(180deg,var(--accent) 0%, var(--accent2) 100%);
+  color:#fff; border-color:var(--accent2);
+}
+button.ghost { background:linear-gradient(180deg,#142641 0%, #0f1b2d 100%); }
+button.warn { border-color:rgba(239,68,68,.35); }
+.badge {
+  display:inline-flex; align-items:center; gap:.3rem; padding:.28rem .62rem;
+  border-radius:999px; font-size:.78rem; border:1px solid var(--border);
+  background:rgba(255,255,255,.03);
+}
+.badge.leader { background:rgba(251,191,36,.14); border-color:rgba(251,191,36,.45); color:#fde68a; }
+.badge.member { background:rgba(91,140,255,.12); border-color:#36557d; color:#eef4ff; }
+.layout { display:grid; grid-template-columns:minmax(220px,250px) 1fr; min-height:calc(100vh - 78px); }
+@media (max-width:900px) { .layout { grid-template-columns:1fr; } .nav { border-right:none; border-bottom:1px solid var(--border); } }
+.nav {
+  padding:1rem 1rem 1.4rem; border-right:1px solid var(--border);
+  background:rgba(9,18,33,.72); backdrop-filter:blur(10px);
+}
+.nav h2 { margin:0 0 .75rem; color:var(--muted); font-size:.76rem; text-transform:uppercase; letter-spacing:.06em; }
+.nav ul { list-style:none; margin:0; padding:0; }
+.nav li { margin-bottom:.25rem; }
+.nav a {
+  display:block; text-decoration:none; color:var(--text);
+  padding:.62rem .75rem; border-radius:10px; border:1px solid transparent;
+}
+.nav a:hover { background:var(--surface2); border-color:rgba(255,255,255,.04); }
+.nav a.active {
+  background:linear-gradient(90deg, var(--accentSoft) 0%, rgba(91,140,255,.06) 100%);
+  border:1px solid rgba(91,140,255,.3); border-left:3px solid var(--accent);
+}
+main { padding:1.35rem 1.6rem 2rem; max-width:1200px; }
+.card {
+  background:linear-gradient(180deg, rgba(19,35,58,.96) 0%, rgba(14,27,45,.96) 100%);
+  border:1px solid var(--border); border-radius:var(--radius);
+  padding:1rem 1.1rem; margin-bottom:1rem; box-shadow:var(--shadow);
+}
+.hero { display:grid; grid-template-columns:1.5fr 1fr; gap:1rem; }
+@media (max-width:900px) { .hero { grid-template-columns:1fr; } }
+.hero .hero-card {
+  background:linear-gradient(135deg, rgba(91,140,255,.16) 0%, rgba(15,27,45,.98) 58%);
+  border-color:rgba(91,140,255,.22);
+}
+.hero h2 { margin:.1rem 0 .3rem; }
+.hero p { margin:.3rem 0 .8rem; color:var(--muted); }
+.meta-grid, .stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.75rem; }
+.meta-item, .stat {
+  padding:.82rem .9rem; border:1px solid var(--border);
+  background:rgba(8,17,32,.48); border-radius:12px;
+}
+.meta-item .k, .stat .lbl { display:block; color:var(--muted); font-size:.78rem; margin-bottom:.18rem; }
+.meta-item .v, .stat .num { display:block; font-size:1rem; font-weight:700; }
+.phase-chip-wrap { display:flex; flex-wrap:wrap; gap:.45rem; margin-top:.8rem; }
+.phase-chip {
+  padding:.35rem .58rem; font-size:.78rem;
+  border-radius:999px; border:1px solid var(--border); background:rgba(255,255,255,.03);
+}
+.phase-chip.current { background:var(--accentSoft); border-color:rgba(91,140,255,.4); }
+.task-card {
+  display:grid; grid-template-columns:1fr auto; gap:.75rem;
+  align-items:start; border:1px solid var(--border);
+  background:linear-gradient(180deg,var(--surface2) 0%, var(--surface) 100%);
+  border-radius:14px; padding:.9rem 1rem; margin-bottom:.8rem;
+}
+.task-card h4 { margin:.1rem 0 .2rem; font-size:1rem; }
+.task-meta { color:var(--muted); font-size:.84rem; }
+.status-pill {
+  display:inline-flex; align-items:center; gap:.3rem;
+  padding:.24rem .58rem; border-radius:999px; font-size:.75rem; border:1px solid var(--border);
+}
+.status-draft { background:rgba(255,255,255,.06); }
+.status-submitted { background:rgba(59,130,246,.12); border-color:rgba(59,130,246,.35); color:#93c5fd; }
+.status-approved { background:rgba(34,197,94,.12); border-color:rgba(34,197,94,.35); color:#9ae6b4; }
+.status-rejected { background:rgba(239,68,68,.12); border-color:rgba(239,68,68,.35); color:#fca5a5; }
+.task-actions { display:flex; flex-wrap:wrap; gap:.45rem; justify-content:flex-end; }
+.soft-note { color:var(--muted); font-size:.85rem; }
+.kv {
+  display:grid; grid-template-columns:80px 1fr; gap:.5rem .8rem;
+  align-items:start; margin-top:.65rem;
+}
+.kv .k { color:var(--muted); font-size:.84rem; }
+.list-mini { margin:.35rem 0 0 0; padding-left:1.15rem; color:var(--muted); }
+.issue-table, .simple-table { width:100%; border-collapse:collapse; font-size:.9rem; }
+.issue-table th, .issue-table td, .simple-table th, .simple-table td {
+  text-align:left; padding:.6rem .45rem; border-bottom:1px solid var(--border); vertical-align:top;
+}
+.issue-table th, .simple-table th { color:var(--muted); font-size:.78rem; text-transform:uppercase; letter-spacing:.04em; }
+footer { padding:1rem 1.5rem; border-top:1px solid var(--border); color:var(--muted); font-size:.82rem; }
+.empty { color:var(--muted); font-style:italic; padding:1rem 0; }
+.modal {
+  position:fixed; inset:0; background:rgba(2,6,12,.62);
+  display:none; align-items:center; justify-content:center;
+  padding:1.2rem; z-index:40;
+}
+.modal.show { display:flex; }
+.modal-box {
+  width:min(980px, 100%); max-height:90vh; overflow:auto;
+  background:linear-gradient(180deg, #102039 0%, #0b1729 100%);
+  border:1px solid var(--border); border-radius:18px; box-shadow:0 28px 60px rgba(0,0,0,.35);
+}
+.modal-head {
+  position:sticky; top:0; z-index:2;
+  display:flex; justify-content:space-between; align-items:flex-start; gap:1rem;
+  padding:1rem 1.1rem; border-bottom:1px solid var(--border);
+  background:rgba(11,23,41,.95); backdrop-filter:blur(10px);
+}
+.modal-body { padding:1rem 1.1rem 1.2rem; }
+.form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:.9rem; }
+.field { margin-bottom:.9rem; }
+.field label { display:block; color:var(--muted); font-size:.82rem; margin-bottom:.25rem; }
+.field textarea { min-height:96px; resize:vertical; width:100%; }
+.field input[type="text"], .field input[type="date"] { width:100%; }
+.checklist { display:grid; gap:.48rem; margin-top:.4rem; }
+.checkline {
+  display:flex; align-items:flex-start; gap:.55rem; padding:.55rem .7rem;
+  border:1px solid rgba(255,255,255,.04); border-radius:12px; background:rgba(255,255,255,.02);
+}
+.checkline input { margin-top:.15rem; }
+.section-title { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:.35rem; }
+.section-title h3, .section-title h4 { margin:.1rem 0; }
+.file-list { margin:.4rem 0 0; padding-left:1.1rem; color:var(--muted); font-size:.86rem; }
+.action-row { display:flex; flex-wrap:wrap; gap:.55rem; justify-content:flex-end; margin-top:1rem; }
+.notice {
+  border:1px solid rgba(91,140,255,.3); background:rgba(91,140,255,.08);
+  border-radius:12px; padding:.75rem .9rem; color:var(--muted);
+}
+
+.phase-layout {
+  display:grid;
+  grid-template-columns: 240px 1fr;
+  gap: 1rem;
+  align-items:start;
+}
+@media (max-width: 980px) {
+  .phase-layout {
+    grid-template-columns: 1fr;
+  }
+}
+.phase-toc {
+  position: sticky;
+  top: 96px;
+}
+.phase-toc .toc-link {
+  display:block;
+  text-decoration:none;
+  color: var(--text);
+  padding:.55rem .7rem;
+  border-radius:10px;
+  border:1px solid transparent;
+  margin-bottom:.3rem;
+  line-height:1.45;
+}
+.phase-toc .toc-link:hover {
+  background: var(--surface2);
+  border-color: rgba(255,255,255,.04);
+}
+.phase-toc .toc-link.locked {
+  opacity:.72;
+}
+.phase-anchor-card {
+  scroll-margin-top: 96px;
+}
+
+
+.attachment-item {
+  display:flex; align-items:center; justify-content:space-between; gap:.75rem;
+  padding:.5rem .65rem; border:1px solid rgba(255,255,255,.05);
+  border-radius:10px; background:rgba(255,255,255,.02); margin-top:.45rem;
+}
+.attachment-meta {
+  color:var(--muted); font-size:.8rem;
+}
+.inline-actions { display:flex; gap:.45rem; flex-wrap:wrap; }
+.inline-actions button {
+  padding:.35rem .6rem; font-size:.8rem;
+}
+
+
+.hidden { display:none !important; }
+.auth-shell {
+  min-height:calc(100vh - 78px);
+  display:grid;
+  place-items:center;
+  padding:1.6rem;
+}
+.auth-panel {
+  width:min(1080px, 100%);
+  display:grid;
+  grid-template-columns:1.15fr .95fr;
+  gap:1rem;
+}
+@media (max-width:980px) {
+  .auth-panel { grid-template-columns:1fr; }
+}
+.auth-card h2 { margin:.1rem 0 .35rem; }
+.auth-card p { color:var(--muted); }
+.auth-card .card { height:100%; }
+.login-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:1rem; }
+.muted-link {
+  color:#bfdbfe;
+  text-decoration:none;
+}
+.status-banner {
+  margin-bottom:1rem;
+  padding:.75rem .9rem;
+  border-radius:12px;
+  border:1px solid rgba(255,255,255,.08);
+  background:rgba(255,255,255,.03);
+}
+.toolbar-spacer { flex:1 1 auto; }
+.auth-info {
+  display:flex; align-items:center; gap:.55rem; flex-wrap:wrap;
+}
+.search-row { display:flex; gap:.55rem; flex-wrap:wrap; }
+.search-row input, .search-row select { min-width:180px; }
+.issue-form-grid { display:grid; grid-template-columns:2fr 1fr 1fr; gap:.8rem; }
+@media (max-width:980px) { .issue-form-grid { grid-template-columns:1fr; } }
+.inline-form {
+  display:flex; gap:.55rem; flex-wrap:wrap; align-items:center;
+}
+pre.sql-box {
+  white-space:pre-wrap;
+  background:rgba(255,255,255,.03);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:1rem;
+  overflow:auto;
+}
+
+</style>
+</head>
+<body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.1/dist/umd/supabase.js"></script>
+<script>
+const PORTAL = {"phases": [{"id": "p1", "title": "Phase 1：RFI（需求分析）", "summary": "客戶（AWS／Google／Meta 等 CSP 或品牌）釋出初步需求與量體假設。ODM 需在不報價細節前，把機構／散熱／電源邊界釐清，避免 RFQ 階段大幅翻案。重點含：機櫃深度／U 高、GPU 功耗級距、液冷可行性、維護與理線、以及認證區域。", "gate": "進入 RFQ 須同時滿足：① 客戶書面或正式簡報確認需求範圍與量體假設（含 Best／Likely／Worst）② 機構／Thermal／EE 共同簽署《RFI 假設表》（含介面凍結假設與未決議題清單）③ 採購完成短名單與 NDA 狀態盤點 ④ PM 發布《RFI 結論備忘錄》並經 PL／業務核准。", "risks": [{"risk": "客戶需求含糊（功耗／卡數／風道）導致後續報價失真", "mitigation": "以書面假設表＋情境卡固定邊界；未決議題標 R/Y/G 並綁定責任人與回覆日。"}, {"risk": "CSP 變更 roadmap（GPU 代換）造成機構重設計", "mitigation": "在 RFI 明列「可支援卡長／功耗區間」與 EOL 通知條款；機構預留調整空間與模組化支架策略。"}, {"risk": "散熱目標與噪音目標互斥未揭露", "mitigation": "Thermal 提出風扇轉速／入風面積 trade-off 曲線，請客戶選擇優先序並記錄。"}], "detail": ["ODM 情境：高功耗 GPU Server 常伴隨 OAM／SXM／PCIe 長卡、bus bar、高電流連接器，機構需早期定義「不可侵佔區」與維護開口。", "本階段產出以「可進 RFQ 的假設與問項」為主，不強求最終圖面。", "所有對客戶承諾需經 PM 與法務檢視用語，避免 RFI 被解讀為保證。"], "tasks": [{"id": "p1-me1", "role": "ME", "title": "建立初步機構 Stack-up 2D 草圖（含 GPU 區深度／入風面高度）", "input": "客戶簡報：機型 U 高、機櫃深度、PCIe／OAM 卡型假設、前後維護需求", "output": "標註關鍵禁置區與螺絲柱位置的 PDF／DWG；Issue list 未決尺寸", "owner": "emp_me"}, {"id": "p1-th1", "role": "Thermal", "title": "建立初步熱阻與風量 Budget 表（含 GPU TDP 級距）", "input": "客戶 TDP 上限、目標進風溫度、風扇數量假設、液冷／氣冷選項", "output": "風量／風壓需求區間表；建議入風面積下限與濾網壓降假設", "owner": "emp_th"}, {"id": "p1-ee1", "role": "EE", "title": "盤點電源瓦數、bus bar／連接器規格與安規隔離距離初值", "input": "PSU 冗餘模式、12V／48V 架構、GPU 輔助電源線規", "output": "EE 介面凍結假設表（連接器高度／折彎半徑／爬電距離初估）", "owner": "emp_ee"}, {"id": "p1-pm1", "role": "PM", "title": "彙整客戶交付物清單與時程（RFI Q&A、NDA、roadmap）", "input": "客戶聯絡窗口、目標 MP 日、區域法規清單", "output": "RFI 追蹤表（責任人／Due date／狀態）；會議紀要", "owner": "emp_pm"}, {"id": "p1-me2", "role": "ME", "title": "發出機構 RFI 問卷（鈑金工法、導電／EMC 簧片經驗、治具能力）", "input": "短名單廠商名單（採購提供）", "output": "廠商填覆之 RFI 回覆彙整；技術風險註記", "owner": "emp_me"}, {"id": "p1-th2", "role": "Thermal", "title": "定義 CFD 前置邊界（風扇 PQ 曲線 placeholder、熱源分布）", "input": "GPU／CPU 熱源位置假設、風道分區草圖", "output": "CFD 邊界條件文件 v0.1", "owner": "emp_th"}, {"id": "p1-pm2", "role": "PM", "title": "撰寫《RFI 結論備忘錄》並送 PL／業務簽核", "input": "ME／Thermal／EE 假設表、廠商 RFI 回覆", "output": "簽核版備忘錄＋進 RFQ 條件", "owner": "emp_pm"}]}, {"id": "p2", "title": "Phase 2：RFQ（報價與方案）", "summary": "在可報價範圍內提供初步 BOM cost、可製造方案與 DFM 風險。Server ODM 需特別揭露：高熱區鈑金變形、長 GPU 運輸固定、以及 CSP 稽核常見缺失（標籤、可追溯性、清潔度）。", "gate": "進入 Spec Freeze 須滿足：① 決標或客戶書面指定合作模式（含報價有效期限）② 完成《RFQ 技術澄清紀錄》並回寫圖面假設 ③ BOM cost rollup（機構件＋散熱件＋工時）經採購／成本會簽 ④ DFM 風險登錄表（含模具／治具費用與分攤條件）已建立。", "risks": [{"risk": "BOM 漏列 NRE（模具／治具／檢具）導致量產虧損", "mitigation": "RFQ 強制拆分 NRE／MOQ 階梯；法務審閱報價條款與變更費率。"}, {"risk": "DFM 妥協過度導致 Thermal／EMI 餘裕不足", "mitigation": "Thermal／EE 對 DFM 變更逐條 sign-off；關鍵風道尺寸列為「非協商項目」。"}, {"risk": "二供導入時間未估入導致 PVT 延宕", "mitigation": "RFQ 即要求二供認證計畫與 copy exact 規則。"}], "detail": ["RFQ 階段應產出「可報價的 3D 概念模型」而非最終開模圖；所有假設須版本化。", "BOM cost 需能對應到客戶年需求量級與淡旺季彈性。", "CSP 客戶常要求成本透明與逐年降本路徑，PM 需預留議價空間與工程降本選項。"], "tasks": [{"id": "p2-me1", "role": "ME", "title": "發布 RFQ 用 3D Concept（含爆炸圖與初步料號草案）", "input": "RFI 簽核版假設、客戶外觀／品牌限制", "output": "Step／Creo 檔＋爆炸圖 PDF；BOM draft v0", "owner": "emp_me"}, {"id": "p2-me2", "role": "ME", "title": "主持 DFM review 並發行《DFM 紀錄》（折彎／焊接／烤漆掛點）", "input": "廠商製程能力表、鈑金厚度下限", "output": "DFM action list（責任／版次／影響熱／EMI 註記）", "owner": "emp_me"}, {"id": "p2-th1", "role": "Thermal", "title": "評估概念風道與導風件可行性並回寫風壓余量", "input": "Concept 3D、風扇型號候選、濾網規格", "output": "Thermal DFM 註解簽回（入風面積／旁路風風險）", "owner": "emp_th"}, {"id": "p2-ee1", "role": "EE", "title": "核對連接器／線材出口與機構開孔一致性，更新介面表", "input": "EE schematic placement、線材外徑表", "output": "Interface control document（ICD）v0.2", "owner": "emp_ee"}, {"id": "p2-pm1", "role": "PM", "title": "彙整 BOM cost rollup 與商務條款對照表", "input": "採購報價拆分、工時估報", "output": "Cost summary＋毛利率敏感性表", "owner": "emp_pm"}, {"id": "p2-pm2", "role": "PM", "title": "發布《RFQ 技術澄清紀錄》並取得客戶／內部簽回", "input": "澄清會議問答、廠商技術疑義", "output": "正式澄清紀錄（版次＋日期）", "owner": "emp_pm"}, {"id": "p2-me3", "role": "ME", "title": "建立模具／治具／檢具費用清單與分攤假設", "input": "廠商報價、預估量體", "output": "NRE 清單＋攤提試算表", "owner": "emp_me"}]}, {"id": "p3", "title": "Phase 3：Spec Freeze（規格凍結）", "summary": "將 Layout、系統架構、機構／Thermal／EE 介面與專案 WBS 凍結到「可開詳細設計」程度。GPU Server 需特別凍結：風扇策略、GPU 支架承載、PSU 滑軌區、以及維護開口與工具空間（CSP 現場維運要求）。", "gate": "進入 Design（詳細設計）須滿足：① Layout sign-off（含主板／GPU／PSU／儲存）② 《機構規格書 MRS》與《Thermal spec》同步發行 ③ ICD 版次凍結（至少機構相關欄位）④ PM 發布 WBS／里程碑（EVT／DVT／PVT／MP）並指派功能代表。", "risks": [{"risk": "Layout 晚凍結導致機構開孔連環變更", "mitigation": "設 EC freeze 日與變更分級；紅色變更需 CCB。"}, {"risk": "Thermal 目標與噪音／灰塵（濾網）未凍結", "mitigation": "以客戶簽字之 Operating point 表凍結（含海拔修正）。"}, {"risk": "WBS 未含認證／二供平行工作", "mitigation": "PM 強制插入 certification／qual 任務依賴。"}], "detail": ["Spec Freeze 不是「不能再改」，而是「變更要付費與評估連鎖影響」。", "ME／Thermal／EE 需共用同一套 3D layout reference，避免各畫各的。", "對 CSP 客戶常需同步準備稽核用追溯文件架構（batch／SN）。"], "tasks": [{"id": "p3-me1", "role": "ME", "title": "發行《機構規格書 MRS》（尺寸／重量／材質／塗裝／開孔／標籤區）", "input": "客戶規格書、RFQ 澄清版", "output": "受控 MRS 文件＋版次", "owner": "emp_me"}, {"id": "p3-th1", "role": "Thermal", "title": "發行《Thermal spec》（Tcase／Tambient／風扇策略／液冷接頭空間）", "input": "GPU vendor guideline、機房空調假設", "output": "Thermal spec 簽核版", "owner": "emp_th"}, {"id": "p3-ee1", "role": "EE", "title": "完成 PCB placement 與 connector keep-out 凍結並匯出 ICD v1.0", "input": "Schematic、機構 3D reference", "output": "ICD v1.0＋凍結欄位清單", "owner": "emp_ee"}, {"id": "p3-pm1", "role": "PM", "title": "建立專案 WBS（含 EVT／DVT／PVT／MP、認證、二供）", "input": "目標日期、資源池", "output": "MS Project／Jira 結構匯出＋里程碑簡報", "owner": "emp_pm"}, {"id": "p3-me2", "role": "ME", "title": "召開 Layout sign-off 會議並留存簽到與結論", "input": "3D layout、Thermal／EE 檢核表", "output": "Layout sign-off 紀錄（PDF）", "owner": "emp_me"}, {"id": "p3-pm2", "role": "PM", "title": "建立風險登錄簿（技術／供應鏈／認證）並指派 owner", "input": "各功能風險清單", "output": "Risk register v1", "owner": "emp_pm"}]}, {"id": "p4", "title": "Phase 4：Design（設計）", "summary": "完成可發行開模的 3D CAD、2D 圖面、公差與堆疊分析，並與 Thermal／EMI 整合（導風、簧片、開孔率）。高功耗長時間運行需關注：鈑金疲勞、螺絲防鬆、線材應力與 GPU 區動態變形。", "gate": "進入 EVT 須滿足：① 3D／2D 正式發行（PDM 受控）② 完成關鍵公差分析（含 GPU 插拔／導軌）③ Thermal／EMI 機構整合檢核表簽回 ④ EVT build 材料與試組 SOP 初稿已備妥。", "risks": [{"risk": "公差過緊導致 GPU 插拔力超標或金手指受損", "mitigation": "量測實際卡公差分布；導軌加調整墊片方案。"}, {"risk": "EMI 簧片壓縮量不足導致後續 DVT EMC fail", "mitigation": "設計階段量測壓縮量與搭接阻抗抽樣計畫。"}, {"risk": "長時間運轉下塑件蠕變造成風道短路", "mitigation": "選用高 TG 材或金屬補強；Thermal 加邊界監測點。"}], "detail": ["設計階段應同步產出檢具／治具需求，避免 EVT 才發現無法量測關鍵尺寸。", "對 GPU Server，建議對「運輸狀態」與「運行狀態」分別檢核結構應力。", "文件需標明與認證相關的不可變更特徵（如開孔率、接地螺絲位置）。"], "tasks": [{"id": "p4-me1", "role": "ME", "title": "完成全件 3D CAD（鈑金／壓鑄／塑件／支架）並檢查干涉", "input": "ICD v1.0、MRS", "output": "受控 3D assembly；干涉檢查報告", "owner": "emp_me"}, {"id": "p4-me2", "role": "ME", "title": "發行 2D 加工圖（含 GD&T、表面處理、去毛邊與清潔度要求）", "input": "3D CAD freeze", "output": "2D DWG／PDF 套裝", "owner": "emp_me"}, {"id": "p4-me3", "role": "ME", "title": "執行公差堆疊分析（GPU 插槽／導軌／背板）並產出計算表", "input": "供應商 CPK 假設、關鍵尺寸鏈", "output": "Tolerance stack report＋風險標註", "owner": "emp_me"}, {"id": "p4-th1", "role": "Thermal", "title": "完成導風件／隔板與風扇金屬件整合檢核（旁路風／回風短路）", "input": "3D CAD、CFD 初算結果", "output": "Thermal integration sign-off 表", "owner": "emp_th"}, {"id": "p4-th2", "role": "Thermal", "title": "更新 CFD 模型邊界（實際風扇 PQ、濾網曲線）並存檔版次", "input": "風扇實測或廠規 PQ 曲線", "output": "CFD model v1 檔案與結果摘要", "owner": "emp_th"}, {"id": "p4-ee1", "role": "EE", "title": "確認所有機構開孔與線材折彎半徑、扣具與接地點位置", "input": "2D 圖、線材表", "output": "EE vs ME 核對表（簽回）", "owner": "emp_ee"}, {"id": "p4-me4", "role": "ME", "title": "完成 EMI 搭接路徑檢查（簧片位置、螺絲間距、開孔率試算）", "input": "EMC 設計 guideline", "output": "EMI mechanical checklist", "owner": "emp_me"}, {"id": "p4-pm1", "role": "PM", "title": "協調 EVT build 料況與長 lead-time 件備料", "input": "BOM、廠商 L/T", "output": "EVT 料況表（齊套日）", "owner": "emp_pm"}]}, {"id": "p5", "title": "Phase 5：EVT（工程驗證）", "summary": "試組原型、追蹤 issue、執行初步 thermal 與噪音量測。驗證「做得出來、裝得起來、熱有方向」；不強求達到認證級 DVT，但需建立 issue 分類與閉環節奏，避免技術債流入 DVT。", "gate": "進入 DVT 須滿足：① EVT issue list 嚴重度 A／B 項 100% 閉環或有客戶書面風險接受 ② 試組 SOP v1 實測工時與人因評估完成 ③ 初步 thermal（非滿載或約定負載）與噪音基線報告已存檔 ④ ME／Thermal／EE 聯簽《EVT 結案報告》。", "risks": [{"risk": "試組用手力硬裝掩蓋干涉問題", "mitigation": "強制扭力／插拔力紀錄；影片存證。"}, {"risk": "初步 thermal 條件與 DVT 不一致導致誤判", "mitigation": "明確標示測試負載％、環境溫度、風扇 PWM 策略。"}, {"risk": "GPU 假負載不足無法暴露熱點", "mitigation": "與客戶協調 dummy load／burn-in script。"}], "detail": ["EVT 重點是快速迭代：每輪 build 必須有版次與差異說明。", "對 ODM，建議同步拍照記錄理線與風扇走線，供 DVT 重現。", "長時間運行的初步穩定性可選做 24～72hr smoke（依專案）。"], "tasks": [{"id": "p5-me1", "role": "ME", "title": "執行 EVT 首件試組並記錄干涉點與需橡皮鎚處", "input": "EVT 料件、試組 SOP v0", "output": "試組問題清單（含照片／影片連結）", "owner": "emp_me"}, {"id": "p5-me2", "role": "ME", "title": "量測關鍵尺寸（CMM／檢具）並比對 2D 公差", "input": "2D 圖、檢具", "output": "尺寸量測報告 EVT-1", "owner": "emp_me"}, {"id": "p5-th1", "role": "Thermal", "title": "執行約定負載之 thermal test（熱點紅外／TC 點位）", "input": "測試腳本、環境溫溼度紀錄", "output": "Thermal test report EVT（含邊界條件）", "owner": "emp_th"}, {"id": "p5-th2", "role": "Thermal", "title": "量測風扇噪音基線（距離／轉速／PWM）並比對規格", "input": "聲級計校正報告、半無響或現場條件聲明", "output": "Noise baseline report EVT", "owner": "emp_th"}, {"id": "p5-ee1", "role": "EE", "title": "執行電源／電流波形抽樣與連接器溫升巡檢", "input": "Power meter、熱影像儀", "output": "EE EVT 抽檢紀錄", "owner": "emp_ee"}, {"id": "p5-pm1", "role": "PM", "title": "主持每日／每週 issue scrub 並更新風險登錄", "input": "Issue list、各功能狀態", "output": "Meeting minutes＋updated risk", "owner": "emp_pm"}, {"id": "p5-me3", "role": "ME", "title": "發布《EVT 結案報告》含剩餘風險與 DVT 准入條件", "input": "各功能報告彙總", "output": "簽核版 EVT 結案 PDF", "owner": "emp_me"}]}, {"id": "p6", "title": "Phase 6：DVT（設計驗證）", "summary": "DVT 為整個流程最重階段：在代表配置下完成結構可靠度（shock／vibration／運輸）、Thermal full loading、EMI／EMC、Safety。認證測試併入本階段執行，不另立「驗證階段」。CSP 客戶常要求完整報告與追溯，故文件與樣機一致性為核心。", "gate": "進入 PVT 前必須同時滿足（未達成不得進 PVT）：\n① 結構可靠度：依 DV plan 完成 shock／vibration（含運輸／上架情境）與指定 mechanical 測試，結果允收或已取得客戶書面偏差核准。\n② Thermal full loading：在客戶定義 worst-case airflow／PWM 策略下完成滿載或約定最大熱設計負載，熱點與風扇餘裕允收；並保留 72hr（或規格書要求）burn-in 紀錄若適用。\n③ EMI／EMC：依目標市場執行 radiated／conducted／ESD 等計畫項目，無阻擋性 fail；若 fail 須完成整改重測閉環並更新機構／線材版本。\n④ Safety：安規關鍵項（溫升、耐壓、接地連續性、開孔／防火路徑相關結構）允收，報告與送件樣機配置可追溯至指定料號版次。\n⑤ 文件：DV summary report＋測試原始數據索引＋簽核紀錄（QA／PL／客戶必要時）已歸檔。", "risks": [{"risk": "EMC 整改導致開孔變更連動 Thermal 劣化", "mitigation": "建立 joint review；小步驟打樣＋快速重測；保留仿真對照。"}, {"risk": "Full loading thermal 與客戶現場條件不符", "mitigation": "事先凍結 rack／cable management 假設；爭取現場量測或邊界協議。"}, {"risk": "Safety 與 CSP 標籤／警語版本不一致", "mitigation": "建立 label matrix 與多語檢核；機構開設防貼歪治具。"}, {"risk": "振動測試後 PCIe 鬆脱", "mitigation": "加強支架／螺絲防鬆；重新驗證扭力與順序。"}], "detail": ["DVT 的測試計畫（DV plan）須與客戶規格書條款逐條對應，避免漏測。", "GPU Server 建議將「滿載 GPU＋儲存全滿＋風扇老化後」納入 thermal 情境。", "Safety／EMC 樣機需與 PVT／MP 預計配置一致，否則需評估重測範圍。"], "tasks": [{"id": "p6-pm1", "role": "PM", "title": "發行《DV test plan》並取得客戶／內部 QA 簽核", "input": "產品規格書、法規清單", "output": "受控 DV plan＋樣本數與判定標準", "owner": "emp_pm"}, {"id": "p6-me1", "role": "ME", "title": "準備 DVT 樣機並建立配置 BOM（與測試報告可追溯）", "input": "正式料號、版次", "output": "Golden sample 清單＋照片", "owner": "emp_me"}, {"id": "p6-me2", "role": "ME", "title": "執行 mechanical shock／vibration／drop（依 plan）並留存 log", "input": "DV plan、振動機台校正證明", "output": "Mechanical test raw data＋判讀結論", "owner": "emp_me"}, {"id": "p6-th1", "role": "Thermal", "title": "執行 thermal full loading test（含風扇 PWM／bad fan 情境若規格要求）", "input": "Burn-in script、環境控制紀錄", "output": "Full load thermal report＋熱像圖", "owner": "emp_th"}, {"id": "p6-th2", "role": "Thermal", "title": "執行長時間運轉（依規格）並監控熱飄移與風扇降速策略", "input": "DVT 樣機、資料擷取 log", "output": "Soak／burn-in summary", "owner": "emp_th"}, {"id": "p6-ee1", "role": "EE", "title": "執行 EMI／EMC 測試配合（接地／線材／韌體模式）並記錄配置", "input": "EMC lab 排程、測試模式定義", "output": "EMC test configuration sheet", "owner": "emp_ee"}, {"id": "p6-me3", "role": "ME", "title": "針對 EMC fail 執行機構整改（簧片／開孔／接地）並發行 ECO", "input": "NCR、實驗室建議", "output": "改版 CAD／2D＋重測合格紀錄", "owner": "emp_me"}, {"id": "p6-ee2", "role": "EE", "title": "執行 Safety 測試配合（溫升、耐壓、接地）並提供電氣配置", "input": "安規實驗室要求", "output": "Safety configuration＋測試紀錄索引", "owner": "emp_ee"}, {"id": "p6-pm2", "role": "PM", "title": "彙整 DVT 報告包（Mechanical／Thermal／EMC／Safety）送客戶／QA 簽核", "input": "各測試摘要與原始數據連結", "output": "DVT summary package（簽核版）", "owner": "emp_pm"}, {"id": "p6-pm3", "role": "PM", "title": "召開 DVT Gate review：確認符合進 PVT 條件或列出偏差核准", "input": "Gate checklist", "output": "Gate meeting minutes＋go／no-go", "owner": "emp_pm"}]}, {"id": "p7", "title": "Phase 7：PVT（量產驗證）", "summary": "驗證製程可穩定產出符合 DVT 允收條件的產品。重點：pilot run、良率、製程問題閉環、SPC／PFMEA 更新。GPU Server 需注意：螺絲扭力、導電漆／簧片製程漂移、濾網與風壓一致性。", "gate": "進入 MP 須滿足：① Pilot run 達成約定良率與工時（或客戶核准豁免）② SOP／治具／檢具驗證完成（GR&R 合格項目）③ PFMEA／控制計畫更新並簽核 ④ 稽核（內部或客戶）主要缺失閉環 ⑤ MP 放行會議紀錄。", "risks": [{"risk": "良率損失集中在 GPU 區組裝", "mitigation": "加嚴首件／巡檢；影像化作業指導；防呆治具。"}, {"risk": "二供材料尺寸漂移導致熱／EMI 退化", "mitigation": "Copy exact＋加嚴 IQC；定期稽核供應商 CPK。"}, {"risk": "包裝／運輸導致現場開箱損傷", "mitigation": "執行 ISTA／客戶堆疊測試；強化護角與束帶規格。"}], "detail": ["PVT 應盡量使用與 MP 相同的產線與班別，避免「實驗線過、產線不過」。", "對高熱密度產品，建議抽樣熱測作為巡檢選項（依風險與成本）。"], "tasks": [{"id": "p7-me1", "role": "ME", "title": "產線開線支援：首件簽核、扭力槍參數與作業動線確認", "input": "SOP v2、治具", "output": "首件檢驗紀錄（FAI）", "owner": "emp_me"}, {"id": "p7-th1", "role": "Thermal", "title": "執行 pilot run 抽樣 thermal／風扇轉速抽檢", "input": "DVT 允收標準、抽樣計畫", "output": "PVT thermal 抽檢報告", "owner": "emp_th"}, {"id": "p7-ee1", "role": "EE", "title": "執行電測／安規線抽檢與軟體版本核對", "input": "測試程式、BOM", "output": "EE 抽檢紀錄", "owner": "emp_ee"}, {"id": "p7-pm1", "role": "PM", "title": "彙整 pilot run 良率、工時、停線原因（Pareto）", "input": "MES／報表", "output": "PVT yield report", "owner": "emp_pm"}, {"id": "p7-me2", "role": "ME", "title": "更新 PFMEA 與控制計畫（機構相關失效）", "input": "現場問題清單", "output": "PFMEA／CP 簽核版", "owner": "emp_me"}, {"id": "p7-pm2", "role": "PM", "title": "召開 MP 放行會議並取得簽核", "input": "PVT 結案包", "output": "MP release minutes", "owner": "emp_pm"}]}, {"id": "p8", "title": "Phase 8：MP（量產）", "summary": "量產階段聚焦 ECN 治理、cost down、客訴／RMA 根因與回饋設計守則。對 CSP 客戶需維持認證一致性與追溯；任何機構變更都要評估 thermal／EMC／safety 連鎖影響。", "gate": "本階段為終態營運；子里程碑由客戶合約與年度稽核驅動。建議每季檢核：① ECN 閉環平均週期 ② Top 客訴矯正措施 ③ Cost down 專案驗證狀態 ④ 證書／標準換版影響評估。", "risks": [{"risk": "未評估 ECN 影響導致認證失效", "mitigation": "強制 certification impact assessment（CIA）表。"}, {"risk": "Cost down 犧牲熱或 EMC 余裕", "mitigation": "降本需附同等級抽測或風險簽核。"}, {"risk": "客訴重複發生未進入設計守則", "mitigation": "建立 Lessons learned 資料庫與訓練。"}], "detail": ["MP 並非「設計結束」，而是「變更與學習的開始」。", "建議對 GPU／PSU 供應鏈變動建立預警與快速验证模板。"], "tasks": [{"id": "p8-pm1", "role": "PM", "title": "維護 ECN 流程與 CCB 排程（含 CIA 強制欄位）", "input": "更申請、影響評估表", "output": "ECN 紀錄＋版次更新索引", "owner": "emp_pm"}, {"id": "p8-me1", "role": "ME", "title": "執行機構相關 ECN 圖面發行與舊庫存處置建議", "input": "ECR、庫存報表", "output": "Released drawing＋disposition", "owner": "emp_me"}, {"id": "p8-th1", "role": "Thermal", "title": "對影響風道／散熱件之 ECN 進行 thermal 影響評估或抽測", "input": "ECN 說明、快速仿真或實測計畫", "output": "Thermal impact memo", "owner": "emp_th"}, {"id": "p8-ee1", "role": "EE", "title": "對影響 EMC／Safety 之 ECN 進行電氣與安規影響評估", "input": "ECN、測試計畫", "output": "EE impact memo／重測結果", "owner": "emp_ee"}, {"id": "p8-pm2", "role": "PM", "title": "主導 cost down 專案（VAVE）並追蹤驗證與毛利影響", "input": "成本分析、供應商提案", "output": "VAVE tracker＋簽核", "owner": "emp_pm"}, {"id": "p8-me2", "role": "ME", "title": "客訴／RMA 機構根因分析（8D）與防再發設計", "input": "不良樣品、現場照片", "output": "8D report＋設計／SOP 更新", "owner": "emp_me"}, {"id": "p8-pm3", "role": "PM", "title": "年度／季度稽核準備（追溯、變更、測試紀錄索引）", "input": "稽核 checklist", "output": "稽核回覆與改善計畫", "owner": "emp_pm"}]}], "glossary": [{"term": "ODM", "def": "Original Design Manufacturer：依客戶規格設計製造；常見於伺服器／資料中心供應鏈。"}, {"term": "Gate", "def": "階段關卡：未滿足條件不得進入下一階段，用以控制技術與商務風險。"}, {"term": "ICD", "def": "Interface Control Document：跨部門介面（機構／電子／韌體）受控文件。"}, {"term": "MRS", "def": "Mechanical Requirements Specification：機構規格書。"}, {"term": "Full loading thermal", "def": "在最大或約定熱設計負載下進行之熱測，用以代表最嚴苛運行情境。"}, {"term": "Copy exact", "def": "二供或變更需與已驗證配置一致或經同等驗證之製造原則。"}], "jiraSchema": "建議映射：Jira「Epic」= 階段名稱；「Story」= 任務標題；自訂欄位：Input（文字）、Output（文字）、Role（ME／Thermal／EE／PM）、GateRef（貼上該階段 Gate 摘要）、RiskId（選填）。子任務可拆：執行／量測／報告／簽核。Notion：用資料庫，欄位同上，並以 Relation 連到「階段」與「專案」頁。"};
+
+const STORAGE_KEY_UI = "ai-server-v31-ui";
+const SUPABASE_CONFIG_KEY = "ai-server-v31-supabase-config";
+const ROUTES = ["home", "tasks", "issues", "users", "setup"];
+const TASK_TEMPLATE_LIST = PORTAL.phases.flatMap((ph, pIndex) =>
+  ph.tasks.map((t, tIndex) => ({
+    task_key: t.id,
+    phase_id: ph.id,
+    phase_title: ph.title,
+    phase_summary: ph.summary || "",
+    role: t.role || "",
+    title: t.title,
+    input_desc: t.input || "",
+    output_desc: t.output || "",
+    owner_template: t.owner || "",
+    sort_order: pIndex * 100 + tIndex
+  }))
+);
+
+const uiState = loadUiState();
+
+const app = {
+  supabase: null,
+  session: null,
+  profile: null,
+  activeRoute: uiState.activeRoute || "home",
+  activeProjectId: uiState.activeProjectId || "",
+  projectSummaries: [],
+  projectDetail: null,
+  profileDirectory: [],
+  activeTaskId: "",
+  filters: {
+    taskKeyword: "",
+    taskStatus: "",
+    taskOwner: "all"
+  }
+};
+
+function loadUiState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_UI);
+    if (!raw) return { activeRoute: "home", activeProjectId: "" };
+    const parsed = JSON.parse(raw);
+    return {
+      activeRoute: ROUTES.includes(parsed.activeRoute) ? parsed.activeRoute : "home",
+      activeProjectId: parsed.activeProjectId || ""
+    };
+  } catch (e) {
+    return { activeRoute: "home", activeProjectId: "" };
+  }
+}
+
+function saveUiState() {
+  localStorage.setItem(STORAGE_KEY_UI, JSON.stringify({
+    activeRoute: app.activeRoute,
+    activeProjectId: app.activeProjectId
+  }));
+}
+
+function getConfig() {
+  return {
+    // 請將下方的網址與 Key 換成你在 Supabase Dashboard 看到的資料
+    url: "https://yympgibfynnpuaajmfri.supabase.co", //https://你的專案ID.supabase.co
+    anonKey: "sb_publishable_2t-BkottWAXNbV2JIldUZA_FKH5qpio"//你的_anon_public_key
+  };
+}
+function saveConfig(url, anonKey) {
+  localStorage.setItem(SUPABASE_CONFIG_KEY, JSON.stringify({ url: (url || "").trim(), anonKey: (anonKey || "").trim() }));
+}
+function clearConfig() {
+  localStorage.removeItem(SUPABASE_CONFIG_KEY);
+}
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+function fmtDateTime(v) {
+  if (!v) return "—";
+  try { return new Date(v).toLocaleString("zh-TW", { hour12:false }); } catch (e) { return String(v); }
+}
+function fmtDate(v) {
+  if (!v) return "—";
+  try { return new Date(v).toLocaleDateString("zh-TW"); } catch (e) { return String(v); }
+}
+function statusLabel(status) {
+  return { draft:"處理中", submitted:"待審核", approved:"審核通過", rejected:"退回修正" }[status] || "處理中";
+}
+function statusClass(status) {
+  return "status-" + (status || "draft");
+}
+function isLoggedIn() {
+  return !!(app.session && app.profile);
+}
+function isAdmin() {
+  return app.profile && app.profile.app_role === "admin";
+}
+function isManager() {
+  return app.profile && app.profile.app_role === "manager";
+}
+function isGlobalLeader() {
+  return app.profile && app.profile.app_role === "leader";
+}
+function canManageGlobalRoles() {
+  return isAdmin() || isManager();
+}
+function canManageTemplates() {
+  return isAdmin() || isManager();
+}
+function canManageTaskTemplate(task) {
+  return (isAdmin() || isManager() || activeProjectRole() === "leader") && isProjectEditable(task?.project_id);
+}
+function canCreateProject() {
+  return isGlobalLeader();
+}
+function activeProjectSummary() {
+  return app.projectSummaries.find(p => p.id === app.activeProjectId) || null;
+}
+function activeProjectRole() {
+  const p = activeProjectSummary();
+  return p ? p.my_role : null;
+}
+
+function projectStatusLabel(status) {
+  return ({ active: "進行中", completed: "已完成", archived: "已封存" })[status] || "進行中";
+}
+function projectStatusClass(status) {
+  return status === "active" ? "status-approved" : status === "completed" ? "status-submitted" : "status-draft";
+}
+function isProjectEditable() {
+  return (app.projectDetail?.project?.status || "active") === "active";
+}
+function canManageProject() {
+  return activeProjectRole() === "leader" && isProjectEditable();
+}
+function canManageMembers() {
+  return activeProjectRole() === "leader" && isProjectEditable();
+}
+function canApproveTasks() {
+  return activeProjectRole() === "leader" && isProjectEditable();
+}
+function canAssignOwner() {
+  return activeProjectRole() === "leader" && isProjectEditable();
+}
+function canOpenTask(task) {
+  if (!task) return false;
+  if (isAdmin() || isManager()) return true;
+  if (activeProjectRole() === "leader") return true;
+  if (activeProjectRole() !== "member") return false;
+  return !isTaskBlockedByPhase(task);
+}
+function canEditTask(task) {
+  if (!isLoggedIn() || !task) return false;
+  if (isAdmin() || isManager() || activeProjectRole() === "leader") return false;
+  if (!isProjectEditable()) return false;
+  if (activeProjectRole() !== "member") return false;
+  if (isTaskBlockedByPhase(task)) return false;
+  return !!task.owner_user_id && task.owner_user_id === app.profile.id;
+}
+function getCurrentModalTask() {
+  return (app.projectDetail?.tasks || []).find(t => t.task_key === app.activeTaskId) || null;
+}
+
+function canDeleteFile(fileRow, task = getCurrentModalTask()) {
+  if (!isLoggedIn() || !fileRow) return false;
+  if (!isProjectEditable()) return false;
+  if (!task) return false;
+  if (task.status === "approved") return false;
+  return fileRow.uploaded_by === app.profile.id;
+}
+function canWriteIssues() {
+  return isProjectEditable() && (activeProjectRole() === "leader" || activeProjectRole() === "member");
+}
+function filePathForUpload(projectId, taskId, filename) {
+  const ext = String(filename || "").split(".").pop()?.toLowerCase() || "bin";
+  const safeExt = ext.replace(/[^a-z0-9]/g, "") || "bin";
+  const uuid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return `${projectId}/${taskId}/${uuid}.${safeExt}`;
+}
+function roleBadgeLabel() {
+  if (!app.profile) return "未登入";
+  if (isAdmin()) return "系統管理員（角色管理／唯讀）";
+  if (isManager()) return "主管（設定組長／唯讀）";
+  const role = activeProjectRole();
+  if (role === "leader") return "組長（專案負責／審核）";
+  if (role === "member") return "組員（填寫）";
+  if (isGlobalLeader()) return "全域組長（可建專案）";
+  return "未加入專案";
+}
+function sortProjects(arr) {
+  return [...arr].sort((a,b) => (a.created_at || "").localeCompare(b.created_at || ""));
+}
+function makeTemplateForTask(task) {
+  const inputItems = String(task.input_desc || "").split(/[、；;]/).map(s => s.trim()).filter(Boolean);
+  const outputItems = String(task.output_desc || "").split(/[、；;]/).map(s => s.trim()).filter(Boolean);
+  return {
+    inputFields: inputItems.map((label, idx) => ({ key: "in_" + idx, label, type: label.length > 16 ? "textarea" : "text" })),
+    outputFields: [
+      { key: "deliverableSummary", label: "成果摘要", type: "textarea" },
+      { key: "version", label: "版本 / 檔名", type: "text" },
+      ...outputItems.map((label, idx) => ({ key: "out_" + idx, label, type: "text" }))
+    ],
+    checklist: [
+      ...inputItems.map((label, idx) => ({ key: "check_input_" + idx, label: "已確認：" + label })),
+      { key: "check_output_ready", label: "已整理成果內容並可送審" },
+      { key: "check_attach", label: "已確認附件 / 照片檔名" }
+    ]
+  };
+}
+function ensureSupabaseClient() {
+  const cfg = getConfig();
+  const url = cfg.url;
+  const anonKey = cfg.anonKey;
+  
+  if (!url || !anonKey) return null;
+  
+  // 如果已經建立過客戶端且配置相同，直接回傳
+  if (app.supabase && app.supabase.__cfgUrl === url) return app.supabase;
+  
+  const client = window.supabase.createClient(url, anonKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+  
+  client.__cfgUrl = url;
+  app.supabase = client;
+  return client;
+}
+
+//function ensureSupabaseClient() {
+  //const cfg = getConfig();
+  //const url = (cfg.url || "").trim();
+  //const anonKey = (cfg.anonKey || "").trim();
+  //if (!url || !anonKey) return null;
+  //if (app.supabase && app.supabase.__cfgUrl === url && app.supabase.__cfgKey === anonKey) return app.supabase;
+  //const client = window.supabase.createClient(url, anonKey, {
+    //auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  //});
+  //client.__cfgUrl = url;
+  //client.__cfgKey = anonKey;
+  //app.supabase = client;
+  //return client;
+//}
+
+async function bootstrap() {
+  ensureSupabaseClient();
+  if (!app.supabase) {
+    renderAuthScreen("請先輸入 Supabase Project URL 與 anon key。");
+    bindAuthEvents();
+    return;
+  }
+  const { data: { session } } = await app.supabase.auth.getSession();
+  if (session) {
+    await hydrateAfterLogin(session);
+  } else {
+    renderAuthScreen();
+    bindAuthEvents();
+  }
+  app.supabase.auth.onAuthStateChange(async (_event, session) => {
+    if (session) {
+      await hydrateAfterLogin(session);
+    } else {
+      app.session = null;
+      app.profile = null;
+      app.projectSummaries = [];
+      app.projectDetail = null;
+      app.activeProjectId = "";
+      renderAuthScreen();
+      bindAuthEvents();
+    }
+  });
+}
+
+async function hydrateAfterLogin(session) {
+  app.session = session;
+  await ensureProfile();
+  await loadProjects();
+  await loadProfileDirectory();
+  renderApp();
+}
+
+async function ensureProfile() {
+  const user = app.session.user;
+  const sb = app.supabase;
+  const { data: existing, error } = await sb
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (error) {
+    showToast("讀取 profiles 失敗：" + error.message, true);
+    throw error;
+  }
+
+  if (existing) {
+    app.profile = existing;
+    return;
+  }
+
+  const payload = {
+    id: user.id,
+    email: user.email,
+    display_name: user.user_metadata?.display_name || (user.email ? user.email.split("@")[0] : "新使用者")
+  };
+  const { data, error: upsertError } = await sb.from("profiles").upsert(payload).select().single();
+  if (upsertError) {
+    showToast("建立 profiles 失敗：" + upsertError.message, true);
+    throw upsertError;
+  }
+  app.profile = data;
+}
+
+async function loadProfileDirectory() {
+  if (!canManageGlobalRoles()) {
+    app.profileDirectory = [];
+    return;
+  }
+  const { data, error } = await app.supabase
+    .from("profiles")
+    .select("id,email,display_name,app_role")
+    .order("created_at", { ascending: true });
+  if (error) {
+    showToast("讀取使用者清單失敗：" + error.message, true);
+    return;
+  }
+  app.profileDirectory = data || [];
+}
+
+async function loadProjects() {
+  const sb = app.supabase;
+  let rows = [];
+  if (isAdmin() || isManager()) {
+    const { data, error } = await sb
+      .from("projects")
+      .select("id,name,client,pm,mp_date,status,created_at")
+      .order("created_at", { ascending: true });
+    if (error) {
+      showToast("讀取專案失敗：" + error.message, true);
+      return;
+    }
+    rows = (data || []).map(p => ({ ...p, my_role: isManager() ? "manager" : "admin" }));
+  } else {
+    const { data, error } = await sb
+      .from("project_members")
+      .select("role, projects!inner(id,name,client,pm,mp_date,status,created_at)")
+      .eq("user_id", app.profile.id)
+      .order("created_at", { foreignTable: "projects", ascending: true });
+    if (error) {
+      showToast("讀取專案失敗：" + error.message, true);
+      return;
+    }
+    rows = (data || []).map(r => ({
+      ...r.projects,
+      my_role: r.role
+    }));
+  }
+  app.projectSummaries = sortProjects(rows);
+  if (!app.projectSummaries.length) {
+    app.activeProjectId = "";
+    app.projectDetail = null;
+    saveUiState();
+    return;
+  }
+  const exists = app.projectSummaries.some(p => p.id === app.activeProjectId);
+  if (!exists) app.activeProjectId = app.projectSummaries[0].id;
+  saveUiState();
+  await loadProjectDetail(app.activeProjectId);
+}
+
+async function loadProjectDetail(projectId) {
+  if (!projectId) {
+    app.projectDetail = null;
+    return;
+  }
+  const sb = app.supabase;
+  const [projectRes, memberRes, taskRes, issueRes] = await Promise.all([
+    sb.from("projects").select("*").eq("id", projectId).single(),
+    sb.from("project_members").select("id,project_id,user_id,role,profiles(id,email,display_name,app_role)").eq("project_id", projectId).order("created_at", { ascending: true }),
+    sb.from("tasks").select("*").eq("project_id", projectId).order("sort_order", { ascending: true }),
+    sb.from("issues").select("*").eq("project_id", projectId).order("created_at", { ascending: false })
+  ]);
+
+  if (projectRes.error) {
+    showToast("讀取專案明細失敗：" + projectRes.error.message, true);
+    return;
+  }
+  if (memberRes.error) {
+    showToast("讀取專案成員失敗：" + memberRes.error.message, true);
+    return;
+  }
+  if (taskRes.error) {
+    showToast("讀取任務失敗：" + taskRes.error.message, true);
+    return;
+  }
+  if (issueRes.error) {
+    showToast("讀取議題失敗：" + issueRes.error.message, true);
+    return;
+  }
+
+  const members = (memberRes.data || []).map(r => ({
+    id: r.id,
+    project_id: r.project_id,
+    user_id: r.user_id,
+    role: r.role,
+    name: r.profiles?.display_name || r.profiles?.email || "未命名",
+    email: r.profiles?.email || "",
+    app_role: r.profiles?.app_role || "member"
+  }));
+
+  const tasksByKey = new Map((taskRes.data || []).map(t => [t.task_key, t]));
+  const tasks = TASK_TEMPLATE_LIST.map(tpl => {
+    const db = tasksByKey.get(tpl.task_key);
+    if (db) return db;
+    return {
+      id: "",
+      project_id: projectId,
+      task_key: tpl.task_key,
+      phase_id: tpl.phase_id,
+      phase_title: tpl.phase_title,
+      role: tpl.role,
+      title: tpl.title,
+      input_desc: tpl.input_desc,
+      output_desc: tpl.output_desc,
+      sort_order: tpl.sort_order,
+      owner_user_id: null,
+      status: "draft",
+      input_json: {},
+      output_json: {},
+      checklist_json: {},
+      note: "",
+      submitted_by: null,
+      submitted_at: null,
+      approved_by: null,
+      approved_at: null,
+      rejected_by: null,
+      rejected_at: null,
+      rejection_note: ""
+    };
+  });
+
+  const project = projectRes.data;
+  const myRole = activeProjectSummary()?.my_role || (members.find(m => m.user_id === app.profile.id)?.role || null);
+
+  app.projectDetail = {
+    project,
+    members,
+    tasks,
+    issues: issueRes.data || [],
+    myRole
+  };
+}
+
+function countProgress() {
+  const tasks = app.projectDetail?.tasks || [];
+  const total = tasks.length;
+  const approved = tasks.filter(t => t.status === "approved").length;
+  const submitted = tasks.filter(t => t.status === "submitted").length;
+  const rejected = tasks.filter(t => t.status === "rejected").length;
+  return { total, approved, submitted, rejected };
+}
+function currentPhaseTitle() {
+  const tasks = app.projectDetail?.tasks || [];
+  for (const ph of PORTAL.phases) {
+    const phaseTasks = tasks.filter(t => t.phase_id === ph.id);
+    if (!phaseTasks.length || phaseTasks.some(t => t.status !== "approved")) return ph.title;
+  }
+  return PORTAL.phases[PORTAL.phases.length - 1]?.title || "—";
+}
+function phaseLocked(phaseId) {
+  const idx = PORTAL.phases.findIndex(p => p.id === phaseId);
+  if (idx <= 0) return false;
+  const prevId = PORTAL.phases[idx - 1].id;
+  return (app.projectDetail?.tasks || []).filter(t => t.phase_id === prevId).some(t => t.status !== "approved");
+}
+
+function isTaskBlockedByPhase(task) {
+  if (!task) return false;
+  return phaseLocked(task.phase_id);
+}
+
+function memberName(userId) {
+  const m = app.projectDetail?.members?.find(x => x.user_id === userId);
+  return m ? m.name : "—";
+}
+
+async function createProject() {
+  if (!canCreateProject()) return showToast("只有全域組長可以建立專案。", true);
+  const name = prompt("請輸入新專案名稱：", "");
+  if (!name || !name.trim()) return;
+  const client = prompt("請輸入客戶名稱（可留空）：", "") || "";
+  const pm = prompt("請輸入 PM（可留空）：", "") || "";
+  const mpDate = prompt("請輸入目標 MP 日期（YYYY-MM-DD，可留空）：", "") || "";
+  const sb = app.supabase;
+
+  const { data: projectId, error } = await sb.rpc("create_project_safe", {
+    p_name: name.trim(),
+    p_client: client.trim() || null,
+    p_pm: pm.trim() || null,
+    p_mp_date: mpDate.trim() || null
+  });
+
+  if (error) {
+    showToast("建立專案失敗：" + error.message, true);
+    return;
+  }
+
+  const seedRows = TASK_TEMPLATE_LIST.map(tpl => ({
+    project_id: projectId,
+    task_key: tpl.task_key,
+    phase_id: tpl.phase_id,
+    phase_title: tpl.phase_title,
+    role: tpl.role,
+    title: tpl.title,
+    input_desc: tpl.input_desc,
+    output_desc: tpl.output_desc,
+    sort_order: tpl.sort_order,
+    status: "draft",
+    input_json: {},
+    output_json: {},
+    checklist_json: {},
+    note: ""
+  }));
+  const taskRes = await sb.from("tasks").insert(seedRows);
+  if (taskRes.error) {
+    showToast("建立任務模板失敗：" + taskRes.error.message, true);
+    return;
+  }
+
+  showToast("專案已建立");
+  await loadProjects();
+  app.activeProjectId = projectId;
+  saveUiState();
+  await loadProjectDetail(projectId);
+  renderApp();
+}
+
+async function editProject() {
+  const p = app.projectDetail?.project;
+  if (!p) return;
+  if (!canManageProject()) return showToast("只有該專案組長可以修改專案。", true);
+  const name = prompt("專案名稱：", p.name || "");
+  if (!name || !name.trim()) return;
+  const client = prompt("客戶名稱：", p.client || "") || "";
+  const pm = prompt("PM：", p.pm || "") || "";
+  const mpDate = prompt("目標 MP 日期（YYYY-MM-DD）：", p.mp_date || "") || "";
+
+  const { error } = await app.supabase
+    .from("projects")
+    .update({
+      name: name.trim(),
+      client: client.trim(),
+      pm: pm.trim(),
+      mp_date: mpDate.trim() || null
+    })
+    .eq("id", p.id);
+
+  if (error) return showToast("修改專案失敗：" + error.message, true);
+  showToast("專案已更新");
+  await loadProjects();
+  await loadProjectDetail(p.id);
+  renderApp();
+}
+
+async function deleteProject() {
+  const p = app.projectDetail?.project;
+  if (!p) return;
+  if (!canManageProject()) return showToast("只有該專案組長可以結案。", true);
+  if (!confirm(`確定將專案「${p.name}」結案？結案後資料會保留，但不可再修改。`)) return;
+  const { error } = await app.supabase.rpc("close_project_safe", { p_project_id: p.id, p_status: "completed" });
+  if (error) return showToast("結案失敗：" + error.message, true);
+  showToast("專案已結案，資料已保留為唯讀");
+  await loadProjects();
+  await loadProjectDetail(p.id);
+  renderApp();
+}
+
+async function addMember() {
+  if (!canManageMembers()) return showToast("只有該專案組長可以新增成員。", true);
+  const email = prompt("請輸入成員 email（該帳號需先註冊登入過一次）：", "");
+  if (!email || !email.trim()) return;
+  const role = normalizeMemberRole(prompt("角色：leader / member", "member"));
+  const { error } = await app.supabase.rpc("leader_add_or_update_project_member", {
+    p_project_id: app.activeProjectId,
+    p_member_email: email.trim(),
+    p_role: role
+  });
+  if (error) return showToast("新增成員失敗：" + error.message, true);
+  showToast("成員已加入專案");
+  await loadProjects();
+  await loadProjectDetail(app.activeProjectId);
+  renderApp();
+}
+
+async function editMember(memberId) {
+  if (!canManageMembers()) return showToast("只有該專案組長可以修改成員角色。", true);
+  const member = app.projectDetail?.members.find(m => m.id === memberId);
+  if (!member) return;
+  const role = normalizeMemberRole(prompt("修改角色：leader / member", member.role));
+  const { error } = await app.supabase.rpc("leader_update_project_member_role", {
+    p_member_row_id: memberId,
+    p_role: role
+  });
+  if (error) return showToast("修改成員失敗：" + error.message, true);
+  showToast("成員角色已更新");
+  await loadProjects();
+  await loadProjectDetail(app.activeProjectId);
+  renderApp();
+}
+
+async function deleteMember(memberId) {
+  if (!canManageMembers()) return showToast("只有該專案組長可以移除成員。", true);
+  const member = app.projectDetail?.members.find(m => m.id === memberId);
+  if (!member) return;
+  if (!confirm(`確定移除 ${member.name}？`)) return;
+  const { error } = await app.supabase.rpc("leader_remove_project_member", {
+    p_member_row_id: memberId
+  });
+  if (error) return showToast("移除成員失敗：" + error.message, true);
+  showToast("成員已移除");
+  await loadProjects();
+  await loadProjectDetail(app.activeProjectId);
+  renderApp();
+}
+
+function normalizeMemberRole(v) {
+  const s = String(v || "").trim().toLowerCase();
+  return s === "leader" ? "leader" : "member";
+}
+
+async function updateGlobalRole(userId) {
+  if (!canManageGlobalRoles()) return showToast("只有管理員或主管可以設定角色。", true);
+  const sel = document.querySelector(`[data-role-user="${userId}"]`);
+  if (!sel) return;
+  const nextRole = sel.value;
+  const target = (app.profileDirectory || []).find(x => x.id === userId);
+  if (!target) return;
+  if (target.id === app.profile.id) {
+    return showToast("不可修改自己的角色。", true);
+  }
+  const { error } = await app.supabase.rpc("set_global_role", { p_target_user_id: userId, p_new_role: nextRole });
+  if (error) return showToast("更新角色失敗：" + error.message, true);
+  showToast("角色已更新");
+  await loadProfileDirectory();
+  renderApp();
+}
+
+function renderAuthScreen(message = "") {
+  document.body.innerHTML = `
+<header class="app-header">
+  <div class="brand">
+    <h1>AI Server 研發流程管理系統</h1>
+    <div class="sub">Supabase 正式版：Auth / Database / Storage</div>
+  </div>
+  <div class="role-bar">
+    <span class="control-group">
+      <button class="ghost" id="btnOpenConfig" style="display:none;">Supabase 設定</button>
+    </span>
+  </div>
+</header>
+<div class="auth-shell">
+  <div class="auth-panel">
+    <div class="auth-card">
+      <div class="card">
+        <h2>正式版登入入口</h2>
+        <p>這個版本已改成 Supabase：登入、專案、任務、審核、附件、議題都走雲端資料，不再使用 localStorage 當主資料來源。</p>
+        ${message ? `<div class="status-banner">${escapeHtml(message)}</div>` : ""}
+        <div class="login-grid">
+          <div class="card" style="margin:0;">
+            <h3>登入</h3>
+            <div class="field"><label>Email</label><input type="text" id="loginEmail" placeholder="you@company.com"></div>
+            <div class="field"><label>Password</label><input type="text" id="loginPassword" placeholder="至少 6 碼"></div>
+            <div class="action-row" style="justify-content:flex-start;">
+              <button class="primary" id="btnLogin">登入</button>
+            </div>
+          </div>
+          <div class="card" style="margin:0;">
+            <h3>註冊</h3>
+            <div class="field"><label>顯示名稱</label><input type="text" id="signupName" placeholder="王小明"></div>
+            <div class="field"><label>Email</label><input type="text" id="signupEmail" placeholder="you@company.com"></div>
+            <div class="field"><label>Password</label><input type="text" id="signupPassword" placeholder="至少 6 碼"></div>
+            <div class="action-row" style="justify-content:flex-start;">
+              <button class="ghost" id="btnSignup">建立帳號</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="auth-card">
+      <div class="card">
+        <h3>第一次使用要做的事</h3>
+        <ol class="list-mini">
+          <li>先在 Supabase 建專案，執行 SQL。</li>
+          <li>把 Project URL 與 anon key 貼進「Supabase 設定」。</li>
+          <li>先註冊第一個帳號，然後到 SQL Editor 把主管帳號設為 <code>manager</code>。之後由主管在畫面上的「角色管理」頁把其他人設為 <code>leader</code>。</li>
+          <li>之後再由被指派為 <code>leader</code> 的組長建立專案、加入成員、開始跑任務流程。</li>
+        </ol>
+        <div class="notice" style="margin-top:1rem;">
+          附件會上傳到 private bucket：<strong>task-files</strong>，下載時使用 signed URL。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="configModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div>
+        <h2 style="margin:.1rem 0 .2rem;">Supabase 連線設定</h2>
+        <div class="soft-note">把 Project URL 與 anon key 存在這台電腦的瀏覽器。</div>
+      </div>
+      <button class="ghost" id="btnCloseConfig">關閉</button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>Project URL</label><input type="text" id="cfgUrl" placeholder="https://xxxx.supabase.co"></div>
+      <div class="field"><label>anon key</label><textarea id="cfgAnon" style="min-height:120px;"></textarea></div>
+      <div class="action-row">
+        <button class="ghost warn" id="btnClearConfig">清除設定</button>
+        <button class="primary" id="btnSaveConfig">儲存並重新載入</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal" id="toastModal" style="display:none;"></div>
+`;
+  bindAuthEvents();
+}
+
+function bindAuthEvents() {
+  const cfg = getConfig();
+  const btnOpen = document.getElementById("btnOpenConfig");
+  if (btnOpen) btnOpen.onclick = openConfigModal;
+  const btnClose = document.getElementById("btnCloseConfig");
+  if (btnClose) btnClose.onclick = closeConfigModal;
+  const btnSave = document.getElementById("btnSaveConfig");
+  if (btnSave) btnSave.onclick = async () => {
+    saveConfig(document.getElementById("cfgUrl").value, document.getElementById("cfgAnon").value);
+    location.reload();
+  };
+  const btnClear = document.getElementById("btnClearConfig");
+  if (btnClear) btnClear.onclick = () => {
+    if (!confirm("確定清除 Supabase 設定？")) return;
+    clearConfig();
+    location.reload();
+  };
+
+  const cfgUrl = document.getElementById("cfgUrl");
+  const cfgAnon = document.getElementById("cfgAnon");
+  if (cfgUrl) cfgUrl.value = cfg.url || "";
+  if (cfgAnon) cfgAnon.value = cfg.anonKey || "";
+
+  const btnLogin = document.getElementById("btnLogin");
+  if (btnLogin) btnLogin.onclick = login;
+  const btnSignup = document.getElementById("btnSignup");
+  if (btnSignup) btnSignup.onclick = signup;
+}
+
+function openConfigModal() {
+  document.getElementById("configModal")?.classList.add("show");
+}
+function closeConfigModal() {
+  document.getElementById("configModal")?.classList.remove("show");
+}
+
+async function login() {
+  ensureSupabaseClient();
+  if (!app.supabase) return showToast("請先設定 Supabase Project URL 與 anon key。", true);
+  const email = document.getElementById("loginEmail").value.trim();
+  const password = document.getElementById("loginPassword").value;
+  if (!email || !password) return showToast("請輸入 Email 與密碼。", true);
+  const { error } = await app.supabase.auth.signInWithPassword({ email, password });
+  if (error) return showToast("登入失敗：" + error.message, true);
+  showToast("登入成功");
+}
+
+async function signup() {
+  ensureSupabaseClient();
+  if (!app.supabase) return showToast("請先設定 Supabase Project URL 與 anon key。", true);
+  const displayName = document.getElementById("signupName").value.trim();
+  const email = document.getElementById("signupEmail").value.trim();
+  const password = document.getElementById("signupPassword").value;
+  if (!email || !password) return showToast("請輸入註冊資料。", true);
+  const { error } = await app.supabase.auth.signUp({
+    email,
+    password,
+    options: { data: { display_name: displayName || email.split("@")[0] } }
+  });
+  if (error) return showToast("註冊失敗：" + error.message, true);
+  showToast("註冊成功，請回到登入區登入。");
+}
+
+async function logout() {
+  await app.supabase.auth.signOut();
+}
+
+function renderApp() {
+  document.body.innerHTML = `
+<header class="app-header">
+  <div class="brand">
+    <h1>AI Server 研發流程管理系統</h1>
+    <div class="sub">專案管理與任務追蹤平台</div>
+  </div>
+  <div class="role-bar">
+    <span class="control-group">
+      <label for="projectSelect">專案</label>
+      <select id="projectSelect">${app.projectSummaries.map(p => `<option value="${escapeHtml(p.id)}" ${p.id === app.activeProjectId ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}</select>
+      <button class="ghost" id="btnAddProject" ${canCreateProject() ? "" : "disabled"} title="${canCreateProject() ? "建立新專案" : "需先由主管設定為全域組長"}">＋</button>
+      <button class="ghost" id="btnEditProject" ${canManageProject() ? "" : "disabled"}>✎</button>
+      <button class="ghost warn" id="btnDeleteProject" ${canManageProject() ? "" : "disabled"} title="結案保留（不刪除資料）">✓</button>
+    </span>
+    <span class="toolbar-spacer"></span>
+    <span class="control-group auth-info">
+      <span class="badge ${isAdmin() || isManager() || isGlobalLeader() || activeProjectRole() === 'leader' ? 'leader' : 'member'}">${escapeHtml(roleBadgeLabel())}</span>
+      <span>${escapeHtml(app.profile.display_name || app.profile.email || "")}</span>
+      <button class="ghost" id="btnRefresh">重新整理</button>
+      <button class="ghost" id="btnOpenConfig" style="display:none;">Supabase 設定</button>  
+      <button class="ghost warn" id="btnLogout">登出</button>
+    </span>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="nav">
+    <h2>選單</h2>
+    <ul id="navList"></ul>
+  </nav>
+  <main id="main"></main>
+</div>
+
+<footer>v37 完整版：admin 管系統；manager 指派組長；leader 建專案、結案保留、管理成員與 Owner；member 依階段解鎖後填寫、上傳、送審。</footer>
+
+<div class="modal" id="taskModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div>
+        <div class="soft-note" id="modalPhase"></div>
+        <h2 id="modalTitle" style="margin:.1rem 0 .2rem;"></h2>
+        <div class="soft-note" id="modalMeta"></div>
+      </div>
+      <button class="ghost" id="btnCloseModal">關閉</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div class="modal" id="configModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div>
+        <h2 style="margin:.1rem 0 .2rem;">Supabase 連線設定</h2>
+        <div class="soft-note">Project URL 與 anon key 只存在本機瀏覽器。</div>
+      </div>
+      <button class="ghost" id="btnCloseConfig">關閉</button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>Project URL</label><input type="text" id="cfgUrl" placeholder="https://xxxx.supabase.co"></div>
+      <div class="field"><label>anon key</label><textarea id="cfgAnon" style="min-height:120px;"></textarea></div>
+      <div class="action-row">
+        <button class="ghost warn" id="btnClearConfig">清除設定</button>
+        <button class="primary" id="btnSaveConfig">儲存並重新載入</button>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+  renderNav();
+  renderCurrentRoute();
+  bindMainEvents();
+}
+
+function bindMainEvents() {
+  document.getElementById("btnAddProject").onclick = createProject;
+  document.getElementById("btnEditProject").onclick = editProject;
+  document.getElementById("btnDeleteProject").onclick = deleteProject;
+  document.getElementById("btnRefresh").onclick = async () => {
+    await loadProjects();
+    renderApp();
+    showToast("資料已重新整理");
+  };
+  document.getElementById("btnLogout").onclick = logout;
+  document.getElementById("btnOpenConfig").onclick = openConfigModal;
+  document.getElementById("btnCloseConfig").onclick = closeConfigModal;
+  document.getElementById("btnSaveConfig").onclick = () => {
+    saveConfig(document.getElementById("cfgUrl").value, document.getElementById("cfgAnon").value);
+    location.reload();
+  };
+  document.getElementById("btnClearConfig").onclick = () => {
+    if (!confirm("確定清除 Supabase 設定？")) return;
+    clearConfig();
+    location.reload();
+  };
+  const cfg = getConfig();
+  document.getElementById("cfgUrl").value = cfg.url || "";
+  document.getElementById("cfgAnon").value = cfg.anonKey || "";
+  document.getElementById("projectSelect").onchange = async (e) => {
+    app.activeProjectId = e.target.value;
+    saveUiState();
+    await loadProjectDetail(app.activeProjectId);
+    renderApp();
+  };
+  document.getElementById("btnCloseModal").onclick = closeTaskModal;
+  document.getElementById("taskModal").addEventListener("click", (e) => {
+    if (e.target.id === "taskModal") closeTaskModal();
+  });
+}
+
+function renderNav() {
+  const nav = document.getElementById("navList");
+  const items = [
+    ["home", "專案總覽"],
+    ["tasks", "任務執行"],
+    ["issues", "問題追蹤"],
+    ...(canManageGlobalRoles() ? [["users", "角色管理"]] : []),
+    ["setup", "操作說明"]
+  ];
+  nav.innerHTML = items.map(([route, label]) => `<li><a href="#" data-route="${route}" class="${app.activeRoute===route?'active':''}">${label}</a></li>`).join("");
+  nav.querySelectorAll("a[data-route]").forEach(a => {
+    a.onclick = (e) => {
+      e.preventDefault();
+      app.activeRoute = a.dataset.route;
+      saveUiState();
+      renderApp();
+    };
+  });
+}
+
+function renderCurrentRoute() {
+  const main = document.getElementById("main");
+  if (!app.projectSummaries.length && !["setup","users"].includes(app.activeRoute)) {
+    main.innerHTML = `
+      <div class="card">
+        <h2>目前還沒有專案</h2>
+        <p class="soft-note">請先按右上角「＋」建立第一個專案。建立後系統會自動產生完整的 RFI → MP 任務清單。</p>
+      </div>
+    `;
+    return;
+  }
+
+  if (app.activeRoute === "home") main.innerHTML = renderHome();
+  else if (app.activeRoute === "tasks") main.innerHTML = renderTasks();
+  else if (app.activeRoute === "issues") main.innerHTML = renderIssues();
+  else if (app.activeRoute === "setup") main.innerHTML = renderSetup();
+  else if (app.activeRoute === "users") main.innerHTML = renderUserManagement();
+  else main.innerHTML = renderHome();
+
+  bindRouteSpecificEvents();
+}
+
+function renderHome() {
+  const proj = app.projectDetail?.project;
+  const p = countProgress();
+  const pct = p.total ? Math.round(p.approved / p.total * 100) : 0;
+  const openIssues = (app.projectDetail?.issues || []).filter(i => i.status !== "resolved").length;
+  const membersHtml = app.projectDetail?.members?.length
+    ? `<table class="simple-table">
+        <thead><tr><th>姓名</th><th>Email</th><th>角色</th><th>操作</th></tr></thead>
+        <tbody>
+        ${app.projectDetail.members.map(m => `
+          <tr>
+            <td>${escapeHtml(m.name)}</td>
+            <td>${escapeHtml(m.email)}</td>
+            <td>${escapeHtml(m.role === "leader" ? "組長" : "組員")}</td>
+            <td>
+              ${canManageMembers() ? `
+                <div class="inline-actions">
+                  <button class="ghost" data-edit-member="${m.id}">改角色</button>
+                  <button class="ghost warn" data-delete-member="${m.id}">移除</button>
+                </div>` : "—"}
+            </td>
+          </tr>`).join("")}
+        </tbody>
+      </table>`
+    : `<div class="empty">目前此專案尚未新增成員。</div>`;
+
+  return `
+    <div class="hero">
+      <div class="card hero-card">
+        <h2>${escapeHtml(proj?.name || "—")}</h2>
+        <p>正式版資料全部都在 Supabase。專案建立後會自動產生完整任務清單，讓成員直接進入任務填寫、送審、核准與退回。</p>
+        <div class="meta-grid">
+          <div class="meta-item"><span class="k">客戶</span><span class="v">${escapeHtml(proj?.client || "—")}</span></div>
+          <div class="meta-item"><span class="k">PM</span><span class="v">${escapeHtml(proj?.pm || "—")}</span></div>
+          <div class="meta-item"><span class="k">目標 MP</span><span class="v">${escapeHtml(proj?.mp_date || "—")}</span></div>
+          <div class="meta-item"><span class="k">目前階段</span><span class="v">${escapeHtml(currentPhaseTitle())}</span></div>
+          <div class="meta-item"><span class="k">專案狀態</span><span class="v"><span class="status-pill ${projectStatusClass(proj?.status || "active")}">${escapeHtml(projectStatusLabel(proj?.status || "active"))}</span></span></div>
+        </div>
+        <div class="phase-chip-wrap">
+          ${PORTAL.phases.map(ph => `<span class="phase-chip ${currentPhaseTitle()===ph.title?'current':''}">${escapeHtml(ph.title.replace("Phase ","P"))}</span>`).join("")}
+        </div>
+        ${!isProjectEditable() ? `<div class="notice" style="margin-top:1rem;">此專案已${projectStatusLabel(proj?.status || "completed")}，資料保留但不可再修改。</div>` : ""}
+      </div>
+      <div class="stats-grid">
+        <div class="stat"><span class="num">${p.approved}/${p.total}</span><span class="lbl">審核通過任務</span></div>
+        <div class="stat"><span class="num">${pct}%</span><span class="lbl">整體完成率</span></div>
+        <div class="stat"><span class="num">${openIssues}</span><span class="lbl">未結問題</span></div>
+        <div class="stat"><span class="num">${app.projectDetail?.members?.length || 0}</span><span class="lbl">專案成員數</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">
+        <h3>專案成員</h3>
+        <span class="soft-note">成員需先自行註冊並登入一次，才會出現在 profiles 可被加入。</span>
+      </div>
+      ${canManageMembers() ? `<div class="action-row" style="justify-content:flex-start;"><button class="primary" id="btnAddMember">新增成員</button></div>` : (isProjectEditable() ? "" : `<div class="notice">此專案已結案或封存，僅可查看成員名單。</div>`)}
+      ${membersHtml}
+    </div>
+
+    <div class="card">
+      <div class="section-title"><h3>流程說明</h3><span class="soft-note">以專案為單位多人協作。</span></div>
+      <ol class="list-mini">
+        <li>成員進入任務視窗後，填寫任務條件、交付項目與檢核清單，系統會同步寫入 Supabase。</li>
+        <li>成員完成後按「提交審核」，由組長在同一個任務視窗進行審核通過或退回修正。</li>
+        <li>附件上傳到 private Storage bucket，下載時使用 signed URL。</li>
+      </ol>
+    </div>
+  `;
+}
+
+function renderTasks() {
+  const tasks = app.projectDetail?.tasks || [];
+  const filteredTasks = tasks.filter(t => {
+    const keyword = app.filters.taskKeyword.trim().toLowerCase();
+    if (keyword) {
+      const hay = [t.title, t.phase_title, t.role, t.input_desc, t.output_desc].join(" ").toLowerCase();
+      if (!hay.includes(keyword)) return false;
+    }
+    if (app.filters.taskStatus && t.status !== app.filters.taskStatus) return false;
+    if (app.filters.taskOwner === "mine" && t.owner_user_id !== app.profile.id) return false;
+    if (app.filters.taskOwner === "unassigned" && !!t.owner_user_id) return false;
+    return true;
+  });
+
+  const toc = PORTAL.phases.map(ph => `
+    <a class="toc-link ${phaseLocked(ph.id) ? "locked" : ""}" href="#phase-${ph.id}">${escapeHtml(ph.title)}${phaseLocked(ph.id) ? " 🔒" : ""}</a>
+  `).join("");
+
+  const cards = PORTAL.phases.map(ph => {
+    const phaseTasks = filteredTasks.filter(t => t.phase_id === ph.id);
+    return `
+      <div class="card phase-anchor-card" id="phase-${ph.id}">
+        <div class="section-title">
+          <h3>${escapeHtml(ph.title)}</h3>
+          <span class="soft-note">${phaseTasks.length} 項任務${phaseLocked(ph.id) ? "｜前一階段未完成 🔒" : ""}</span>
+        </div>
+        ${phaseTasks.length ? phaseTasks.map(t => `
+          <div class="task-card">
+            <div>
+              <div class="soft-note">${escapeHtml(t.phase_title)}</div>
+              <h4>${escapeHtml(t.title)}</h4>
+              <div class="task-meta">
+                狀態：<span class="status-pill ${statusClass(t.status)}">${escapeHtml(statusLabel(t.status))}</span>　｜　
+                負責人：${escapeHtml(t.owner_user_id ? memberName(t.owner_user_id) : "尚未指派")}
+              </div>
+              <div class="kv">
+                <div class="k">Input</div>
+                <div>${escapeHtml(t.input_desc || "—")}</div>
+                <div class="k">Output</div>
+                <div>${escapeHtml(t.output_desc || "—")}</div>
+              </div>
+            </div>
+            <div class="task-actions">
+              <button class="primary" data-open-task="${escapeHtml(t.task_key)}" ${canOpenTask(t) ? "" : "disabled"} title="${!isProjectEditable() ? "專案已結案，僅可查看" : (phaseLocked(ph.id) && activeProjectRole() === 'member' ? "前一階段未完成，待自動解鎖後才可填寫" : "查看或處理任務")}">查看 / 處理</button>
+            </div>
+          </div>
+        `).join("") : `<div class="empty">此篩選條件下沒有任務。</div>`}
+      </div>
+    `;
+  }).join("");
+
+  return `
+    <div class="card">
+      <div class="section-title"><h3>任務篩選</h3></div>
+      <div class="search-row">
+        <input type="text" id="taskKeyword" placeholder="搜尋任務 / 角色 / 關鍵字" value="${escapeHtml(app.filters.taskKeyword)}">
+        <select id="taskStatusFilter">
+          <option value="">全部狀態</option>
+          <option value="draft" ${app.filters.taskStatus==="draft"?"selected":""}>處理中</option>
+          <option value="submitted" ${app.filters.taskStatus==="submitted"?"selected":""}>待審核</option>
+          <option value="approved" ${app.filters.taskStatus==="approved"?"selected":""}>審核通過</option>
+          <option value="rejected" ${app.filters.taskStatus==="rejected"?"selected":""}>退回修正</option>
+        </select>
+        <select id="taskOwnerFilter">
+          <option value="all" ${app.filters.taskOwner==="all"?"selected":""}>全部負責人</option>
+          <option value="mine" ${app.filters.taskOwner==="mine"?"selected":""}>只看我的任務</option>
+          <option value="unassigned" ${app.filters.taskOwner==="unassigned"?"selected":""}>未指定</option>
+        </select>
+      </div>
+    </div>
+    <div class="phase-layout">
+      <aside class="card phase-toc">
+        <div class="section-title"><h3>各階段說明</h3></div>
+        ${toc}
+      </aside>
+      <div>${cards}</div>
+    </div>
+  `;
+}
+
+function renderIssues() {
+  const issues = app.projectDetail?.issues || [];
+  return `
+    <div class="card">
+      <div class="section-title"><h3>新增 Issue</h3><span class="soft-note">basic CRUD</span></div>
+      <div class="issue-form-grid">
+        <div class="field"><label>標題</label><input type="text" id="issueTitle" placeholder="例：EVT 組裝時 GPU 支架干涉"></div>
+        <div class="field">
+          <label>階段</label>
+          <select id="issuePhase">
+            <option value="">尚未指派</option>
+            ${PORTAL.phases.map(ph => `<option value="${escapeHtml(ph.title)}">${escapeHtml(ph.title)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field">
+          <label>狀態</label>
+          <select id="issueStatus">
+            <option value="open">open</option>
+            <option value="in_progress">in_progress</option>
+            <option value="resolved">resolved</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>描述</label><textarea id="issueDescription"></textarea></div>
+      <div class="action-row" style="justify-content:flex-start;"><button class="primary" id="btnCreateIssue" ${canWriteIssues() ? "" : "disabled"}>新增 Issue</button></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><h3>Issue 列表</h3></div>
+      <table class="issue-table">
+        <thead><tr><th>標題</th><th>階段</th><th>狀態</th><th>建立者</th><th>時間</th><th>操作</th></tr></thead>
+        <tbody>
+          ${issues.length ? issues.map(i => `
+            <tr>
+              <td><strong>${escapeHtml(i.title)}</strong><div class="soft-note">${escapeHtml(i.description || "")}</div></td>
+              <td>${escapeHtml(i.phase || "—")}</td>
+              <td>${escapeHtml(i.status)}</td>
+              <td>${escapeHtml(memberName(i.created_by) || "—")}</td>
+              <td>${escapeHtml(fmtDateTime(i.created_at))}</td>
+              <td>
+                <div class="inline-actions">
+                  <button class="ghost" data-edit-issue="${i.id}" ${canWriteIssues() ? "" : "disabled"}>編輯</button>
+                  <button class="ghost warn" data-delete-issue="${i.id}" ${canWriteIssues() ? "" : "disabled"}>刪除</button>
+                </div>
+              </td>
+            </tr>
+          `).join("") : `<tr><td colspan="6" class="empty">目前沒有 issue。</td></tr>`}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+
+function renderGlossary() {
+  return `
+    <div class="card">
+      <div class="section-title"><h3>名詞說明</h3><span class="soft-note">原始內容保留。</span></div>
+      ${PORTAL.glossary.map(g => `<div style="margin-bottom:.9rem;"><div style="font-weight:700">${escapeHtml(g.term)}</div><div class="soft-note">${escapeHtml(g.def)}</div></div>`).join("")}
+    </div>
+    <div class="card">
+      <h3>Jira / Notion 對應思路</h3>
+      <div class="soft-note">${escapeHtml(PORTAL.jiraSchema)}</div>
+    </div>
+  `;
+}
+
+
+function availableRoleOptions(targetRole) {
+  if (isAdmin()) return ["admin","manager","leader","member"];
+  if (isManager()) {
+    if (targetRole === "admin" || targetRole === "manager") return [];
+    return ["leader","member"];
+  }
+  return [];
+}
+
+function renderUserManagement() {
+  if (!canManageGlobalRoles()) {
+    return `<div class="card"><h2>沒有權限</h2><p class="soft-note">只有管理員或主管可以設定角色。</p></div>`;
+  }
+  const rows = [...(app.profileDirectory || [])].sort((a,b) => (a.display_name || a.email || '').localeCompare(b.display_name || b.email || ''));
+  return `
+    <div class="card">
+      <div class="section-title"><h3>角色管理</h3><span class="soft-note">admin 可管理所有角色；manager 可把一般使用者設為組長或組員。</span></div>
+      <table class="simple-table">
+        <thead><tr><th>姓名</th><th>Email</th><th>目前角色</th><th>調整角色</th></tr></thead>
+        <tbody>
+          ${rows.map(u => {
+            const opts = availableRoleOptions(u.app_role);
+            const locked = u.id === app.profile.id || opts.length === 0;
+            return `
+            <tr>
+              <td>${escapeHtml(u.display_name || u.email || '未命名')}</td>
+              <td>${escapeHtml(u.email || '—')}</td>
+              <td>${escapeHtml(roleText(u.app_role))}</td>
+              <td>
+                ${locked ? `<span class="soft-note">${u.id === app.profile.id ? '不可修改自己角色' : '此角色需由 admin 管理'}</span>` : `
+                <select data-role-user="${u.id}">
+                  ${opts.map(r => `<option value="${r}" ${u.app_role===r?'selected':''}>${escapeHtml(roleText(r))}</option>`).join('')}
+                </select>
+                <button class="ghost" data-save-role="${u.id}">儲存</button>`}
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+      <div class="soft-note" style="margin-top:.8rem;">說明：admin 可維護 admin / manager / leader / member；manager 僅可把一般帳號設為組長或組員，不能調整 admin / manager。</div>
+    </div>
+  `;
+}
+
+function roleText(role) {
+  return ({ admin:'系統管理員', manager:'主管', leader:'組長', member:'組員' })[role] || role || '—';
+}
+
+function renderSetup() {
+  return `
+    <div class="card">
+      <div class="section-title"><h3>系統操作說明</h3><span class="soft-note">提供主管、組長與組員快速了解日常操作流程。</span></div>
+
+      <h3>一、登入與專案切換</h3>
+      <ol class="list-mini">
+        <li>使用公司帳號登入系統。</li>
+        <li>登入後可於右上角選擇專案。</li>
+        <li>若沒有可操作專案，請由組長建立或將你加入該專案。</li>
+      </ol>
+
+      <h3>二、角色說明</h3>
+      <ul class="list-mini">
+        <li><strong>主管（manager）</strong>：管理專案方向與人員。</li>
+        <li><strong>組長（leader）</strong>：建立專案、分派任務、指派 Owner、執行審核。</li>
+        <li><strong>組員（member）</strong>：依任務填寫資料、上傳附件與送審。</li>
+      </ul>
+
+      <h3>三、專案流程</h3>
+      <ol class="list-mini">
+        <li>由組長建立新專案。</li>
+        <li>系統自動產生各階段（Phase）任務。</li>
+        <li>組長加入成員並指派每個任務的負責人（Owner）。</li>
+        <li>組員依序填寫、上傳、送審。</li>
+        <li>組長完成核准或退回。</li>
+      </ol>
+
+      <h3>四、任務操作方式</h3>
+      <ul class="list-mini">
+        <li>進入「任務執行」頁面後，點選對應任務。</li>
+        <li>於 Input 區填寫任務前置資訊。</li>
+        <li>下載任務範本，填寫後再上傳回系統。</li>
+        <li>完成後上傳附件、補充說明並送審。</li>
+      </ul>
+
+      <h3>五、模板使用方式</h3>
+      <ul class="list-mini">
+        <li><strong>admin / manager / leader</strong> 可上傳、更新、移除任務範本。</li>
+        <li><strong>member</strong> 可下載範本、填寫內容並回傳成果。</li>
+        <li>每個任務使用自己的專屬模板，不採共用模板下載區。</li>
+      </ul>
+
+      <h3>六、審核與鎖定規則</h3>
+      <ul class="list-mini">
+        <li>任務送審後，由組長進行核准或退回。</li>
+        <li>任務一旦核准，內容與附件將鎖定，不可再修改或刪除。</li>
+        <li>前一階段未完成時，下一階段組員不可填寫與上傳。</li>
+      </ul>
+
+      <h3>七、注意事項</h3>
+      <ul class="list-mini">
+        <li>僅能編輯自己被指派的任務。</li>
+        <li>上傳檔案前請確認版本正確。</li>
+        <li>若無法操作，請先確認自己是否已被指派、任務是否已核准，或角色權限是否正確。</li>
+      </ul>
+
+      <h3>八、常見問題</h3>
+      <ul class="list-mini">
+        <li><strong>為什麼我不能編輯任務？</strong> → 可能未被指派、前一階段未完成，或任務已核准。</li>
+        <li><strong>為什麼不能上傳範本？</strong> → 僅管理員、主管與組長可上傳任務範本。</li>
+        <li><strong>專案資料會被刪除嗎？</strong> → 不會，專案完成後會保留紀錄供查詢。</li>
+      </ul>
+    </div>
+  `;
+}
+
+function bindRouteSpecificEvents() {
+  document.querySelectorAll("[data-edit-member]").forEach(btn => btn.onclick = () => editMember(btn.dataset.editMember));
+  document.querySelectorAll("[data-delete-member]").forEach(btn => btn.onclick = () => deleteMember(btn.dataset.deleteMember));
+  const addMemberBtn = document.getElementById("btnAddMember");
+  if (addMemberBtn) addMemberBtn.onclick = addMember;
+
+  document.querySelectorAll("[data-open-task]").forEach(btn => btn.onclick = () => openTaskModal(btn.dataset.openTask));
+
+  const keywordEl = document.getElementById("taskKeyword");
+  if (keywordEl) keywordEl.oninput = (e) => { app.filters.taskKeyword = e.target.value; renderApp(); };
+  const statusFilter = document.getElementById("taskStatusFilter");
+  if (statusFilter) statusFilter.onchange = (e) => { app.filters.taskStatus = e.target.value; renderApp(); };
+  const ownerFilter = document.getElementById("taskOwnerFilter");
+  if (ownerFilter) ownerFilter.onchange = (e) => { app.filters.taskOwner = e.target.value; renderApp(); };
+
+  document.querySelectorAll("[data-save-role]").forEach(btn => btn.onclick = () => updateGlobalRole(btn.dataset.saveRole));
+
+  const btnUploadTemplate = document.getElementById('btnUploadTemplate');
+  if (btnUploadTemplate) btnUploadTemplate.onclick = uploadTemplate;
+  if (app.activeRoute === 'templates') loadTemplateLibrary();
+
+  const btnCreateIssue = document.getElementById("btnCreateIssue");
+  if (btnCreateIssue) btnCreateIssue.onclick = createIssue;
+  document.querySelectorAll("[data-edit-issue]").forEach(btn => btn.onclick = () => editIssue(btn.dataset.editIssue));
+  document.querySelectorAll("[data-delete-issue]").forEach(btn => btn.onclick = () => deleteIssue(btn.dataset.deleteIssue));
+}
+
+async function createIssue() {
+  if (!canWriteIssues()) return showToast("你目前只能查看 Issue。", true);
+  const title = document.getElementById("issueTitle").value.trim();
+  const phase = document.getElementById("issuePhase").value;
+  const status = document.getElementById("issueStatus").value;
+  const description = document.getElementById("issueDescription").value.trim();
+  if (!title) return showToast("請先輸入 Issue 標題。", true);
+  const { error } = await app.supabase.from("issues").insert({
+    project_id: app.activeProjectId,
+    title,
+    phase: phase || null,
+    status,
+    description,
+    created_by: app.profile.id
+  });
+  if (error) return showToast("新增 Issue 失敗：" + error.message, true);
+  showToast("Issue 已新增");
+  await loadProjectDetail(app.activeProjectId);
+  renderApp();
+}
+
+async function editIssue(id) {
+  if (!canWriteIssues()) return showToast("你目前只能查看 Issue。", true);
+  const issue = (app.projectDetail?.issues || []).find(i => i.id === id);
+  if (!issue) return;
+  const title = prompt("標題：", issue.title || "");
+  if (!title || !title.trim()) return;
+  const status = prompt("狀態：open / in_progress / resolved", issue.status || "open") || "open";
+  const description = prompt("描述：", issue.description || "") || "";
+  const { error } = await app.supabase.from("issues").update({
+    title: title.trim(),
+    status: status.trim(),
+    description: description.trim()
+  }).eq("id", id);
+  if (error) return showToast("更新 Issue 失敗：" + error.message, true);
+  showToast("Issue 已更新");
+  await loadProjectDetail(app.activeProjectId);
+  renderApp();
+}
+
+async function deleteIssue(id) {
+  if (!confirm("確定刪除此 Issue？")) return;
+  const { error } = await app.supabase.from("issues").delete().eq("id", id);
+  if (error) return showToast("刪除 Issue 失敗：" + error.message, true);
+  showToast("Issue 已刪除");
+  await loadProjectDetail(app.activeProjectId);
+  renderApp();
+}
+
+function closeTaskModal() {
+  document.getElementById("taskModal")?.classList.remove("show");
+}
+
+async function openTaskModal(taskKey) {
+  const task = (app.projectDetail?.tasks || []).find(t => t.task_key === taskKey);
+  if (!task) return;
+  app.activeTaskId = taskKey;
+  const sb = app.supabase;
+
+  let fileRows = [];
+  if (task.id) {
+    const { data, error } = await sb.from("task_files").select("*").eq("task_id", task.id).order("created_at", { ascending: false });
+    if (!error) fileRows = data || [];
+  }
+
+  const tpl = makeTemplateForTask(task);
+  document.getElementById("modalPhase").textContent = task.phase_title;
+  document.getElementById("modalTitle").textContent = task.title;
+  document.getElementById("modalMeta").textContent = `目前登入：${app.profile.display_name || app.profile.email}｜你的角色：${roleBadgeLabel()}`;
+
+  const inputHtml = tpl.inputFields.map(f => `
+    <div class="field">
+      <label>${escapeHtml(f.label)}</label>
+      ${f.type === "textarea"
+        ? `<textarea data-field="${f.key}" ${canEditTask(task) ? "" : "disabled"}>${escapeHtml((task.input_json || {})[f.key] || "")}</textarea>`
+        : `<input type="text" data-field="${f.key}" ${canEditTask(task) ? "" : "disabled"} value="${escapeHtml((task.input_json || {})[f.key] || "")}">`}
+    </div>`).join("");
+
+  const outputHtml = tpl.outputFields.map(f => `
+    <div class="field">
+      <label>${escapeHtml(f.label)}</label>
+      ${f.type === "textarea"
+        ? `<textarea data-output-field="${f.key}" ${canEditTask(task) ? "" : "disabled"}>${escapeHtml((task.output_json || {})[f.key] || "")}</textarea>`
+        : `<input type="text" data-output-field="${f.key}" ${canEditTask(task) ? "" : "disabled"} value="${escapeHtml((task.output_json || {})[f.key] || "")}">`}
+    </div>`).join("");
+
+  const checkHtml = tpl.checklist.map(c => `
+    <label class="checkline">
+      <input type="checkbox" data-check="${c.key}" ${canEditTask(task) ? "" : "disabled"} ${(task.checklist_json || {})[c.key] ? "checked" : ""}>
+      <span>${escapeHtml(c.label)}</span>
+    </label>
+  `).join("");
+
+  const fileHtml = fileRows.length ? fileRows.map(f => `
+    <div class="attachment-item">
+      <div>
+        <div>${escapeHtml(f.file_name)}</div>
+        <div class="attachment-meta">${escapeHtml(f.content_type || "未知格式")} · ${formatBytes(f.size || 0)} · ${escapeHtml(fmtDateTime(f.created_at))}</div>
+      </div>
+      <div class="inline-actions">
+        <button class="ghost" type="button" data-download-file="${f.id}">下載</button>
+        ${canDeleteFile(f, task) ? `<button class="ghost warn" type="button" data-remove-file="${f.id}">刪除</button>` : ""}
+      </div>
+    </div>`).join("") : `<div class="soft-note">尚未上傳檔案。</div>`;
+
+  const editable = canEditTask(task);
+  const canSubmit = editable && activeProjectRole() === "member" && isProjectEditable();
+  const canApprove = canApproveTasks() && task.status === "submitted" && isProjectEditable();
+
+  document.getElementById("modalBody").innerHTML = `
+    <div class="notice" style="margin-bottom:1rem;">
+      <strong>任務條件</strong> = 執行任務前需確認與填寫的資料。<br>
+      <strong>交付項目</strong> = 任務完成後需提交審核的成果。<br>
+      ${!isProjectEditable() ? "<strong>目前專案狀態：</strong>已結案 / 封存，僅可查看。" : (activeProjectRole() === "leader" && isTaskBlockedByPhase(task) ? "<strong>提醒：</strong>你可先指派 Owner 與規劃工作；組員需待前一階段完成後才會自動解鎖。" : (activeProjectRole() === "member" && isTaskBlockedByPhase(task) ? "<strong>提醒：</strong>前一階段尚未完成，目前僅可查看，暫不可填寫與上傳。" : ""))}
+    </div>
+
+    <div class="card" style="margin-bottom:1rem;">
+      <div class="section-title"><h3>任務說明</h3><span class="status-pill ${statusClass(task.status)}">${statusLabel(task.status)}</span></div>
+      <div class="kv">
+                <div class="k">負責人</div><div>${escapeHtml(task.owner_user_id ? memberName(task.owner_user_id) : "尚未指派")}</div>
+        <div class="k">任務範本</div><div>${task.template_file_path ? escapeHtml(task.template_file_name || "已上傳範本") : "尚未設定"}</div>
+        <div class="k">任務條件</div><div>${escapeHtml(task.input_desc || "—")}</div>
+        <div class="k">交付項目</div><div>${escapeHtml(task.output_desc || "—")}</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><h3>範本下載</h3><span class="soft-note">管理員 / 主管 / 組長可先上傳此任務專屬範本，員工下載填寫後再回傳成果</span></div>
+      ${task.template_file_path ? `
+        <div class="attachment-item">
+          <div>
+            <div>${escapeHtml(task.template_file_name || "任務範本")}</div>
+            <div class="attachment-meta">${escapeHtml(task.template_content_type || "未知格式")} · ${formatBytes(task.template_size || 0)}</div>
+          </div>
+          <div class="inline-actions">
+            <button class="ghost" type="button" id="btnDownloadTaskTemplate">下載範本</button>
+            ${canManageTaskTemplate(task) ? `<button class="ghost warn" type="button" id="btnDeleteTaskTemplate">移除範本</button>` : ``}
+          </div>
+        </div>
+      ` : `<div class="soft-note">目前尚未上傳此任務範本。</div>`}
+      ${canManageTaskTemplate(task) ? `
+        <div class="field" style="margin-top:.8rem;">
+          <label>上傳 / 更換範本（Word、Excel、PDF）</label>
+          <input type="file" id="taskTemplateFile" accept=".doc,.docx,.xls,.xlsx,.pdf,.csv,.txt,.ppt,.pptx">
+        </div>
+        <div class="action-row">
+          <button class="ghost" id="btnUploadTaskTemplate">儲存範本 / 更新範本</button>
+        </div>
+      ` : ``}
+    </div>
+
+    ${canAssignOwner() ? `
+    <div class="card">
+      <div class="section-title"><h3>任務指派</h3><span class="soft-note">只有組長可指派任務承辦組員；未指派時組員不可填寫</span></div>
+      <div class="field">
+        <label>負責人（負責填寫與上傳）</label>
+        <select id="taskOwnerSelect">
+          <option value="">尚未指派</option>
+          ${(app.projectDetail?.members || []).filter(m => m.role === "member").map(m => `<option value="${m.user_id}" ${task.owner_user_id === m.user_id ? "selected" : ""}>${escapeHtml(m.name)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="action-row">
+        <button class="ghost" id="btnAssignOwner">儲存指派</button>
+      </div>
+    </div>` : ""}
+
+    ${isTaskBlockedByPhase(task) ? `<div class="notice" style="margin-bottom:1rem;">${canAssignOwner() ? "前一階段尚未全部核准。組長目前可先新增/調整 Owner 與規劃任務；待前一階段完成後，系統會自動解鎖給組員填寫與上傳。" : "前一階段尚未全部核准，系統尚未解鎖此任務給組員填寫與上傳。請等待前一階段全部核准後再開始。"}</div>` : ""}
+
+    <div class="card">
+      <div class="section-title"><h3>任務條件填寫</h3><span class="soft-note">請先補齊執行前需確認的資料</span></div>
+      <div class="form-grid">${inputHtml}</div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><h3>檢核清單</h3><span class="soft-note">請逐項確認</span></div>
+      <div class="checklist">${checkHtml}</div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><h3>成果提交</h3><span class="soft-note">任務完成後提交給組長審核</span></div>
+      <div class="form-grid">${outputHtml}</div>
+      <div class="field">
+        <label>附件 / 照片</label>
+        <input type="file" id="taskFiles" multiple ${editable ? "" : "disabled"}>
+        <div id="fileListWrap">${fileHtml}</div>
+      </div>
+      <div class="field">
+        <label>補充說明</label>
+        <textarea id="taskNote" ${editable ? "" : "disabled"}>${escapeHtml(task.note || "")}</textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><h3>審核歷程</h3></div>
+      <div class="kv">
+        <div class="k">提交人</div><div>${escapeHtml(memberName(task.submitted_by))}</div>
+        <div class="k">提交時間</div><div>${escapeHtml(fmtDateTime(task.submitted_at))}</div>
+        <div class="k">核准人</div><div>${escapeHtml(memberName(task.approved_by))}</div>
+        <div class="k">核准時間</div><div>${escapeHtml(fmtDateTime(task.approved_at))}</div>
+        <div class="k">退回人</div><div>${escapeHtml(memberName(task.rejected_by))}</div>
+        <div class="k">退回時間</div><div>${escapeHtml(fmtDateTime(task.rejected_at))}</div>
+        <div class="k">退回說明</div><div>${escapeHtml(task.rejection_note || "—")}</div>
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button class="ghost" id="btnSaveDraft" ${editable ? "" : "disabled"}>暫存</button>
+      <button class="primary" id="btnSubmitReview" ${canSubmit ? "" : "disabled"}>提交審核</button>
+      <button class="ghost" id="btnApprove" ${canApprove ? "" : "disabled"}>審核通過</button>
+      <button class="ghost warn" id="btnReject" ${canApprove ? "" : "disabled"}>退回修正</button>
+    </div>
+  `;
+
+  document.getElementById("taskModal").classList.add("show");
+
+  document.getElementById("btnSaveDraft").onclick = () => saveTask(taskKey, "draft");
+  document.getElementById("btnSubmitReview").onclick = () => submitTask(taskKey);
+  document.getElementById("btnApprove").onclick = () => approveTask(taskKey);
+  document.getElementById("btnReject").onclick = () => rejectTask(taskKey);
+  const assignBtn = document.getElementById("btnAssignOwner");
+  if (assignBtn) assignBtn.onclick = () => assignTaskOwner(taskKey);
+  const inputEl = document.getElementById("taskFiles");
+  if (inputEl) inputEl.onchange = () => uploadFiles(taskKey, inputEl.files);
+  const uploadTplBtn = document.getElementById("btnUploadTaskTemplate");
+  if (uploadTplBtn) uploadTplBtn.onclick = () => uploadTaskTemplate(taskKey);
+  const downloadTplBtn = document.getElementById("btnDownloadTaskTemplate");
+  if (downloadTplBtn) downloadTplBtn.onclick = () => downloadTaskTemplate(taskKey);
+  const deleteTplBtn = document.getElementById("btnDeleteTaskTemplate");
+  if (deleteTplBtn) deleteTplBtn.onclick = () => deleteTaskTemplate(taskKey);
+  document.querySelectorAll("[data-download-file]").forEach(btn => btn.onclick = () => downloadFile(btn.dataset.downloadFile));
+  document.querySelectorAll("[data-remove-file]").forEach(btn => btn.onclick = () => removeFile(btn.dataset.removeFile));
+}
+
+function collectTaskFormPayload(task) {
+  const input_json = {};
+  const output_json = {};
+  const checklist_json = {};
+  document.querySelectorAll("#modalBody [data-field]").forEach(el => input_json[el.dataset.field] = el.value);
+  document.querySelectorAll("#modalBody [data-output-field]").forEach(el => output_json[el.dataset.outputField] = el.value);
+  document.querySelectorAll("#modalBody [data-check]").forEach(el => checklist_json[el.dataset.check] = el.checked);
+  const note = document.getElementById("taskNote").value;
+  return { input_json, output_json, checklist_json, note };
+}
+
+function validateTaskBeforeSubmit(task) {
+  const tpl = makeTemplateForTask(task);
+  const payload = collectTaskFormPayload(task);
+  const inputOk = tpl.inputFields.every(f => String(payload.input_json[f.key] || "").trim());
+  const outputOk = String(payload.output_json.deliverableSummary || "").trim();
+  const checklistOk = tpl.checklist.every(c => payload.checklist_json[c.key]);
+  return inputOk && outputOk && checklistOk;
+}
+
+
+async function uploadTaskTemplate(taskKey) {
+  const task = (app.projectDetail?.tasks || []).find(t => t.task_key === taskKey);
+  if (!task) return;
+  if (!canManageTaskTemplate(task)) return showToast("只有管理員 / 主管 / 專案組長可上傳任務範本。", true);
+  const file = document.getElementById("taskTemplateFile")?.files?.[0];
+  if (!file) return showToast("請先選擇模板檔案。", true);
+  const filePath = `${task.id}/${safeUploadName(file.name)}`;
+  const up = await app.supabase.storage.from("task-templates").upload(filePath, file, { upsert: false });
+  if (up.error) return showToast("上傳模板失敗：" + up.error.message, true);
+
+  const rpc = await app.supabase.rpc("set_task_template_file", {
+    p_task_id: task.id,
+    p_file_name: file.name,
+    p_file_path: filePath,
+    p_content_type: file.type || null,
+    p_size: file.size || 0
+  });
+
+  if (rpc.error) {
+    await app.supabase.storage.from("task-templates").remove([filePath]);
+    return showToast("寫入任務範本失敗：" + rpc.error.message + "（已回收新上傳檔案）", true);
+  }
+
+  if (task.template_file_path) {
+    const rmOld = await app.supabase.storage.from("task-templates").remove([task.template_file_path]);
+    if (rmOld.error) showToast("提醒：舊模板刪除失敗（可忽略）：" + rmOld.error.message, true);
+  }
+
+  showToast("任務範本已更新");
+  await loadProjectDetail(app.activeProjectId);
+  renderApp();
+  openTaskModal(taskKey);
+}
+
+async function downloadTaskTemplate(taskKey) {
+  const task = (app.projectDetail?.tasks || []).find(t => t.task_key === taskKey);
+  if (!task || !task.template_file_path) return showToast("此任務尚未設定範本。", true);
+  const sign = await app.supabase.storage.from("task-templates").createSignedUrl(task.template_file_path, 60);
+  if (sign.error || !sign.data?.signedUrl) return showToast("下載範本失敗。", true);
+  window.open(sign.data.signedUrl, "_blank");
+}
+
+async function deleteTaskTemplate(taskKey) {
+  const task = (app.projectDetail?.tasks || []).find(t => t.task_key === taskKey);
+  if (!task || !task.template_file_path) return;
+  if (!canManageTaskTemplate(task)) return showToast("只有管理員 / 主管 / 專案組長可移除任務範本。", true);
+  if (!confirm("確定移除此任務範本？")) return;
+
+  const rpc = await app.supabase.rpc("clear_task_template_file", { p_task_id: task.id });
+  if (rpc.error) return showToast("清除任務範本失敗：" + rpc.error.message, true);
+
+  const rm = await app.supabase.storage.from("task-templates").remove([task.template_file_path]);
+  if (rm.error) showToast("提醒：模板檔案刪除失敗（可忽略）：" + rm.error.message, true);
+
+  showToast("任務範本已移除");
+  await loadProjectDetail(app.activeProjectId);
+  renderApp();
+  openTaskModal(taskKey);
+}
+
+async function assignTaskOwner(taskKey) {
+  const task = (app.projectDetail?.tasks || []).find(t => t.task_key === taskKey);
+  if (!task) return;
+  if (!canAssignOwner()) return showToast("只有組長可以指派負責人。", true);
+  const ownerEl = document.getElementById("taskOwnerSelect");
+  const ownerUserId = ownerEl ? ownerEl.value || null : null;
+  const { error } = await app.supabase.rpc("leader_assign_task_owner", {
+    p_task_id: task.id,
+    p_owner_user_id: ownerUserId
+  });
+  if (error) return showToast("指派負責人失敗：" + error.message, true);
+  showToast(ownerUserId ? "已更新任務負責人" : "已清除任務負責人");
+  await loadProjectDetail(app.activeProjectId);
+  renderApp();
+  openTaskModal(taskKey);
+}
+
+async function saveTask(taskKey, nextStatus = "draft") {
+  const task = (app.projectDetail?.tasks || []).find(t => t.task_key === taskKey);
+  if (!task) return;
+  if (isTaskBlockedByPhase(task)) return showToast("前一階段尚未全部完成，暫不可填寫此任務。", true);
+  if (!canEditTask(task)) return showToast("你沒有權限編輯這個任務。", true);
+
+  const payload = collectTaskFormPayload(task);
+  const row = {
+    input_json: payload.input_json,
+    output_json: payload.output_json,
+    checklist_json: payload.checklist_json,
+    note: payload.note,
+    status: nextStatus,
+    rejection_note: nextStatus === "draft" ? task.rejection_note : task.rejection_note
+  };
+
+  if (task.status === "approved" && !canApproveTasks()) {
+    return showToast("已核准任務不可再由組員編修。", true);
+  }
+
+  const { error } = await app.supabase.from("tasks").update(row).eq("id", task.id);
+  if (error) return showToast("暫存失敗：" + error.message, true);
+
+  showToast("任務已暫存");
+  await loadProjectDetail(app.activeProjectId);
+  renderApp();
+  openTaskModal(taskKey);
+}
+
+async function submitTask(taskKey) {
+  const task = (app.projectDetail?.tasks || []).find(t => t.task_key === taskKey);
+  if (!task) return;
+  if (isTaskBlockedByPhase(task)) return showToast("前一階段尚未全部完成，暫不可送審此任務。", true);
+  if (!canEditTask(task)) return showToast("你沒有權限送審這個任務。", true);
+  if (!task.owner_user_id) return showToast("請先由組長指派 Owner，組員才可填寫與送審。", true);
+  if (!validateTaskBeforeSubmit(task)) return showToast("尚有必填欄位或 checklist 未完成。", true);
+
+  const payload = collectTaskFormPayload(task);
+  const { error } = await app.supabase.from("tasks").update({
+    input_json: payload.input_json,
+    output_json: payload.output_json,
+    checklist_json: payload.checklist_json,
+    note: payload.note,
+    status: "submitted",
+    submitted_by: app.profile.id,
+    submitted_at: new Date().toISOString(),
+    approved_by: null,
+    approved_at: null,
+    rejected_by: null,
+    rejected_at: null
+  }).eq("id", task.id);
+
+  if (error) return showToast("送審失敗：" + error.message, true);
+  showToast("任務已送出審核");
+  await loadProjectDetail(app.activeProjectId);
+  renderApp();
+  openTaskModal(taskKey);
+}
+
+async function approveTask(taskKey) {
+  const task = (app.projectDetail?.tasks || []).find(t => t.task_key === taskKey);
+  if (!task) return;
+  if (!canApproveTasks()) return showToast("只有組長可以核准。", true);
+
+  const { error } = await app.supabase.from("tasks").update({
+    status: "approved",
+    approved_by: app.profile.id,
+    approved_at: new Date().toISOString()
+  }).eq("id", task.id);
+
+  if (error) return showToast("核准失敗：" + error.message, true);
+  showToast("任務已核准");
+  await loadProjectDetail(app.activeProjectId);
+  renderApp();
+  openTaskModal(taskKey);
+}
+
+async function rejectTask(taskKey) {
+  const task = (app.projectDetail?.tasks || []).find(t => t.task_key === taskKey);
+  if (!task) return;
+  if (!canApproveTasks()) return showToast("只有組長可以退回。", true);
+  const reason = prompt("請輸入退回原因：", task.rejection_note || "");
+  if (reason === null) return;
+  const { error } = await app.supabase.from("tasks").update({
+    status: "rejected",
+    rejected_by: app.profile.id,
+    rejected_at: new Date().toISOString(),
+    rejection_note: reason
+  }).eq("id", task.id);
+
+  if (error) return showToast("退回失敗：" + error.message, true);
+  showToast("任務已退回");
+  await loadProjectDetail(app.activeProjectId);
+  renderApp();
+  openTaskModal(taskKey);
+}
+
+async function uploadFiles(taskKey, fileList) {
+  const task = (app.projectDetail?.tasks || []).find(t => t.task_key === taskKey);
+  if (!task || !fileList?.length) return;
+  if (isTaskBlockedByPhase(task)) return showToast("前一階段尚未全部完成，暫不可上傳附件。", true);
+  if (!canEditTask(task)) return showToast("你沒有權限上傳附件。", true);
+
+  const sb = app.supabase;
+  for (const file of Array.from(fileList)) {
+    const path = filePathForUpload(app.activeProjectId, task.id, file.name);
+    const uploadRes = await sb.storage.from("task-files").upload(path, file, { upsert: false });
+    if (uploadRes.error) {
+      showToast(`上傳 ${file.name} 失敗：` + uploadRes.error.message, true);
+      continue;
+    }
+    const metaRes = await sb.from("task_files").insert({
+      project_id: app.activeProjectId,
+      task_id: task.id,
+      file_name: file.name,
+      file_path: path,
+      size: file.size,
+      content_type: file.type || "application/octet-stream",
+      uploaded_by: app.profile.id
+    });
+    if (metaRes.error) {
+      showToast(`寫入附件紀錄失敗：${metaRes.error.message}`, true);
+    }
+  }
+  showToast("附件已上傳");
+  await loadProjectDetail(app.activeProjectId);
+  openTaskModal(taskKey);
+}
+
+function formatBytes(bytes) {
+  const n = Number(bytes || 0);
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+  return (n / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+async function downloadFile(fileId) {
+  const task = (app.projectDetail?.tasks || []).find(t => t.task_key === app.activeTaskId);
+  if (!task) return;
+  const { data: fileRow, error } = await app.supabase.from("task_files").select("*").eq("id", fileId).single();
+  if (error) return showToast("讀取附件失敗：" + error.message, true);
+  const { data, error: signError } = await app.supabase.storage.from("task-files").createSignedUrl(fileRow.file_path, 60);
+  if (signError) return showToast("產生下載連結失敗：" + signError.message, true);
+  window.open(data.signedUrl, "_blank");
+}
+
+async function removeFile(fileId) {
+  const task = (app.projectDetail?.tasks || []).find(t => t.task_key === app.activeTaskId);
+  if (!task) return;
+  const { data: fileRow, error } = await app.supabase.from("task_files").select("*").eq("id", fileId).single();
+  if (error) return showToast("讀取附件失敗：" + error.message, true);
+  if (!canDeleteFile(fileRow, task)) return showToast("任務已核准或專案已結案，附件不可刪除。", true);
+  if (!confirm(`確定刪除 ${fileRow.file_name}？`)) return;
+  const removeRes = await app.supabase.storage.from("task-files").remove([fileRow.file_path]);
+  if (removeRes.error) return showToast("刪除 Storage 檔案失敗：" + removeRes.error.message, true);
+  const metaRes = await app.supabase.from("task_files").delete().eq("id", fileId);
+  if (metaRes.error) return showToast("刪除附件紀錄失敗：" + metaRes.error.message, true);
+  showToast("附件已刪除");
+  openTaskModal(app.activeTaskId);
+}
+
+function showToast(msg, isError = false) {
+  const toast = document.createElement("div");
+  toast.style.position = "fixed";
+  toast.style.right = "16px";
+  toast.style.bottom = "16px";
+  toast.style.zIndex = "9999";
+  toast.style.maxWidth = "420px";
+  toast.style.padding = ".8rem .95rem";
+  toast.style.borderRadius = "12px";
+  toast.style.border = "1px solid " + (isError ? "rgba(239,68,68,.45)" : "rgba(91,140,255,.35)");
+  toast.style.background = isError ? "rgba(127,29,29,.95)" : "rgba(15,27,45,.96)";
+  toast.style.color = "#fff";
+  toast.style.boxShadow = "0 16px 36px rgba(0,0,0,.28)";
+  toast.textContent = msg;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 2600);
+}
+
+function safeUploadName(originalName) {
+  const ext = originalName && originalName.includes('.') ? '.' + originalName.split('.').pop().toLowerCase() : '';
+  const uuid = (window.crypto && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return `${uuid}${ext}`;
+}
+
+bootstrap();
+
+</script>
+</body>
+</html>
+
+
