@@ -1010,8 +1010,8 @@ function renderAuthScreen(message = "") {
   <div class="auth-panel">
     <div class="auth-card">
       <div class="card">
-        <h2>正式版登入入口</h2>
-        <p>這個版本已改成 Supabase：登入、專案、任務、審核、附件、議題都走雲端資料，不再使用 localStorage 當主資料來源。</p>
+        <h2>專案管理系統</h2>
+        <p>提供專案管理、任務執行、審核流程與問題追蹤等功能。</p>
         ${message ? `<div class="status-banner">${escapeHtml(message)}</div>` : ""}
         <div class="login-grid">
           <div class="card" style="margin:0;">
@@ -1028,7 +1028,7 @@ function renderAuthScreen(message = "") {
             <div class="field"><label>Email</label><input type="text" id="signupEmail" placeholder="you@company.com"></div>
             <div class="field"><label>Password</label><input type="text" id="signupPassword" placeholder="至少 6 碼"></div>
             <div class="action-row" style="justify-content:flex-start;">
-              <button class="ghost" id="btnSignup">建立帳號</button>
+              <button class="ghost" id="btnSignup">建立使用者帳號</button>
             </div>
           </div>
         </div>
@@ -1036,15 +1036,15 @@ function renderAuthScreen(message = "") {
     </div>
     <div class="auth-card">
       <div class="card">
-        <h3>第一次使用要做的事</h3>
+        <h3>系統使用說明</h3>
         <ol class="list-mini">
-          <li>先在 Supabase 建專案，執行 SQL。</li>
-          <li>把 Project URL 與 anon key 貼進「Supabase 設定」。</li>
-          <li>先註冊第一個帳號，然後到 SQL Editor 把主管帳號設為 <code>manager</code>。之後由主管在畫面上的「角色管理」頁把其他人設為 <code>leader</code>。</li>
-          <li>之後再由被指派為 <code>leader</code> 的組長建立專案、加入成員、開始跑任務流程。</li>
+          <li>登入後即可進入專案列表。</li>
+          <li>由組長建立專案並加入成員。</li>
+          <li>系統將自動產生任務流程，依序執行與審核。</li>
+          <li>附件可於任務中上傳與下載，供團隊協作使用。</li>
         </ol>
         <div class="notice" style="margin-top:1rem;">
-          附件會上傳到 private bucket：<strong>task-files</strong>，下載時使用 signed URL。
+          附件將安全儲存於系統中，並可隨時下載查閱。
         </div>
       </div>
     </div>
