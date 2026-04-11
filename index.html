@@ -1263,7 +1263,7 @@ function renderNav() {
   const items = [
     ["home", "專案總覽"],
     ["tasks", "任務管理"],
-    ["issues", "問題追蹤"],
+    ["issues", "問題管理"],
     ...(canManageGlobalRoles() ? [["users", "角色管理"]] : []),
     ["setup", "操作說明"]
   ];
@@ -1407,9 +1407,9 @@ function renderTasks() {
                 負責人：${escapeHtml(t.owner_user_id ? memberName(t.owner_user_id) : "尚未指派")}
               </div>
               <div class="kv">
-                <div class="k">Input</div>
+                <div class="k">任務條件</div>
                 <div>${escapeHtml(t.input_desc || "—")}</div>
-                <div class="k">Output</div>
+                <div class="k">交付項目</div>
                 <div>${escapeHtml(t.output_desc || "—")}</div>
               </div>
             </div>
@@ -1455,7 +1455,7 @@ function renderIssues() {
   const issues = app.projectDetail?.issues || [];
   return `
     <div class="card">
-      <div class="section-title"><h3>新增 Issue</h3></div>
+      <div class="section-title"><h3>新增問題</h3></div>
       <div class="issue-form-grid">
         <div class="field"><label>標題</label><input type="text" id="issueTitle" placeholder="例：EVT 組裝時 GPU 支架干涉"></div>
         <div class="field">
@@ -1476,11 +1476,11 @@ function renderIssues() {
       </div>
       <div class="field"><label>描述</label><textarea id="issueDescription"></textarea></div>
       <div class="soft-note" style="margin-top:-.2rem;margin-bottom:.6rem;">建立後可點擊下方「問題標題」展開查看內容。</div>
-      <div class="action-row" style="justify-content:flex-start;"><button class="primary" id="btnCreateIssue" ${canCreateIssue() ? "" : "disabled"}>新增 Issue</button></div>
+      <div class="action-row" style="justify-content:flex-start;"><button class="primary" id="btnCreateIssue" ${canCreateIssue() ? "" : "disabled"}>新增問題</button></div>
     </div>
 
     <div class="card">
-      <div class="section-title"><h3>Issue 列表</h3></div>
+      <div class="section-title"><h3>問題列表</h3></div>
       <table class="issue-table">
         <thead><tr><th>標題</th><th>階段</th><th>狀態</th><th>建立者</th><th>時間</th><th>操作</th></tr></thead>
         <tbody>
@@ -1568,7 +1568,7 @@ function renderUserManagement() {
           }).join('')}
         </tbody>
       </table>
-      <div class="soft-note" style="margin-top:.8rem;">說明：admin 可維護 admin / manager / leader / member，並可跨專案執行系統級管理；manager 僅可把一般帳號設為組長或組員，不能調整 admin / manager。</div>
+      <div class="soft-note" style="margin-top:.8rem;">系統採分級權限管理，管理員可維護整體角色設定；主管可協助指派組長與成員角色。</div>
     </div>
   `;
 }
@@ -1580,7 +1580,7 @@ function roleText(role) {
 function renderSetup() {
   return `
     <div class="card">
-      <div class="section-title"><h3>系統操作說明</h3><span class="soft-note">提供主管、組長與組員快速了解日常操作流程。</span></div>
+      <div class="section-title"><h3>系統操作說明</h3><span class="soft-note">協助使用者快速了解專案流程、任務執行與審核機制。</span></div>
 
 <p>
 本系統提供完整的專案流程管理機制，從專案建立、任務執行到審核皆依流程進行，
@@ -1673,12 +1673,12 @@ function bindRouteSpecificEvents() {
 }
 
 async function createIssue() {
-  if (!canCreateIssue()) return showToast("你目前只能查看 Issue。", true);
+  if (!canCreateIssue()) return showToast("你目前只能查看問題。", true);
   const title = document.getElementById("issueTitle").value.trim();
   const phase = document.getElementById("issuePhase").value;
   const status = document.getElementById("issueStatus").value;
   const description = document.getElementById("issueDescription").value.trim();
-  if (!title) return showToast("請先輸入 Issue 標題。", true);
+  if (!title) return showToast("請先輸入問題標題。", true);
   const { error } = await app.supabase.from("issues").insert({
     project_id: app.activeProjectId,
     title,
@@ -1687,15 +1687,15 @@ async function createIssue() {
     description,
     created_by: app.profile.id
   });
-  if (error) return showToast("新增 Issue 失敗：" + error.message, true);
-  showToast("Issue 已新增");
+  if (error) return showToast("新增問題失敗：" + error.message, true);
+  showToast("問題已新增");
   await loadProjectDetail(app.activeProjectId);
   renderApp();
 }
 
 async function editIssue(id) {
   const issue = (app.projectDetail?.issues || []).find(i => i.id === id);
-  if (!canEditIssue(issue)) return showToast("你沒有權限修改這筆 Issue。", true);
+  if (!canEditIssue(issue)) return showToast("你沒有權限修改這筆問題。", true);
   if (!issue) return;
   const title = prompt("標題：", issue.title || "");
   if (!title || !title.trim()) return;
@@ -1706,19 +1706,19 @@ async function editIssue(id) {
     status: status.trim(),
     description: description.trim()
   }).eq("id", id);
-  if (error) return showToast("更新 Issue 失敗：" + error.message, true);
-  showToast("Issue 已更新");
+  if (error) return showToast("更新問題失敗：" + error.message, true);
+  showToast("問題已更新");
   await loadProjectDetail(app.activeProjectId);
   renderApp();
 }
 
 async function deleteIssue(id) {
   const issue = (app.projectDetail?.issues || []).find(i => i.id === id);
-  if (!canDeleteIssue(issue)) return showToast("你沒有權限刪除這筆 Issue。", true);
-  if (!confirm("確定刪除此 Issue？")) return;
+  if (!canDeleteIssue(issue)) return showToast("你沒有權限刪除這筆問題。", true);
+  if (!confirm("確定刪除此問題？")) return;
   const { error } = await app.supabase.from("issues").delete().eq("id", id);
-  if (error) return showToast("刪除 Issue 失敗：" + error.message, true);
-  showToast("Issue 已刪除");
+  if (error) return showToast("刪除問題失敗：" + error.message, true);
+  showToast("問題已刪除");
   await loadProjectDetail(app.activeProjectId);
   renderApp();
 }
