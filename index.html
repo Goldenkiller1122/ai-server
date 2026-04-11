@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Server 研發流程管理系統</title>
+<title>專案流程與任務管理系統</title>
 <style>
 :root {
   --bg:#081120; --surface:#0f1b2d; --surface2:#13233a; --surface3:#172a45;
@@ -397,6 +397,13 @@ function statusLabel(status) {
 }
 function statusClass(status) {
   return "status-" + (status || "draft");
+}
+function issueStatusText(status) {
+  return {
+    open: "待處理",
+    in_progress: "進行中",
+    resolved: "已完成"
+  }[status] || status || "—";
 }
 function isLoggedIn() {
   return !!(app.session && app.profile);
@@ -990,7 +997,7 @@ function renderAuthScreen(message = "") {
   document.body.innerHTML = `
 <header class="app-header">
   <div class="brand">
-    <h1>AI Server 研發流程管理系統</h1>
+    <h1>專案流程與任務管理系統</h1>
     <div class="sub">Supabase 正式版：Auth / Database / Storage</div>
   </div>
   <div class="role-bar">
@@ -1139,7 +1146,7 @@ function renderApp() {
   document.body.innerHTML = `
 <header class="app-header">
   <div class="brand">
-    <h1>AI Server 研發流程管理系統</h1>
+    <h1>專案流程與任務管理系統</h1>
     <div class="sub">專案管理與任務追蹤平台</div>
   </div>
   <div class="role-bar">
@@ -1169,7 +1176,7 @@ function renderApp() {
   <main id="main"></main>
 </div>
 
-<footer>v37 完整版：admin 管系統；manager 指派組長；leader 建專案、結案保留、管理成員與 Owner；member 依階段解鎖後填寫、上傳、送審。</footer>
+<footer>© 2026 AI Server ｜ 專案流程與任務管理系統</footer>
 
 <div class="modal" id="taskModal">
   <div class="modal-box">
@@ -1255,7 +1262,7 @@ function renderNav() {
   const nav = document.getElementById("navList");
   const items = [
     ["home", "專案總覽"],
-    ["tasks", "任務執行"],
+    ["tasks", "任務管理"],
     ["issues", "問題追蹤"],
     ...(canManageGlobalRoles() ? [["users", "角色管理"]] : []),
     ["setup", "操作說明"]
@@ -1310,8 +1317,8 @@ function renderHome() {
             <td>
               ${canManageMembers() ? `
                 <div class="inline-actions">
-                  <button class="ghost" data-edit-member="${m.id}">改角色</button>
-                  <button class="ghost warn" data-delete-member="${m.id}">移除</button>
+                  <button class="ghost" data-edit-member="${m.id}">變更角色</button>
+                  <button class="ghost warn" data-delete-member="${m.id}">移除成員</button>
                 </div>` : "—"}
             </td>
           </tr>`).join("")}
@@ -1323,7 +1330,7 @@ function renderHome() {
     <div class="hero">
       <div class="card hero-card">
         <h2>${escapeHtml(proj?.name || "—")}</h2>
-        <p>正式版資料全部都在 Supabase。專案建立後會自動產生完整任務清單，讓成員直接進入任務填寫、送審、核准與退回。</p>
+        <p>專案建立後系統將自動產生完整任務流程，成員可依流程進行執行、提交與審核。</p>
         <div class="meta-grid">
           <div class="meta-item"><span class="k">客戶</span><span class="v">${escapeHtml(proj?.client || "—")}</span></div>
           <div class="meta-item"><span class="k">PM</span><span class="v">${escapeHtml(proj?.pm || "—")}</span></div>
@@ -1448,7 +1455,7 @@ function renderIssues() {
   const issues = app.projectDetail?.issues || [];
   return `
     <div class="card">
-      <div class="section-title"><h3>新增 Issue</h3><span class="soft-note">basic CRUD</span></div>
+      <div class="section-title"><h3>新增 Issue</h3></div>
       <div class="issue-form-grid">
         <div class="field"><label>標題</label><input type="text" id="issueTitle" placeholder="例：EVT 組裝時 GPU 支架干涉"></div>
         <div class="field">
@@ -1468,6 +1475,7 @@ function renderIssues() {
         </div>
       </div>
       <div class="field"><label>描述</label><textarea id="issueDescription"></textarea></div>
+      <div class="soft-note" style="margin-top:-.2rem;margin-bottom:.6rem;">建立後可點擊下方「問題標題」展開查看內容。</div>
       <div class="action-row" style="justify-content:flex-start;"><button class="primary" id="btnCreateIssue" ${canCreateIssue() ? "" : "disabled"}>新增 Issue</button></div>
     </div>
 
@@ -1478,9 +1486,13 @@ function renderIssues() {
         <tbody>
           ${issues.length ? issues.map(i => `
             <tr>
-              <td><strong>${escapeHtml(i.title)}</strong><div class="soft-note">${escapeHtml(i.description || "")}</div></td>
+              <td>
+                <button class="ghost" type="button" data-toggle-issue-desc="${i.id}" style="padding:0;border:none;background:none;color:inherit;text-align:left;">
+                  <strong>${escapeHtml(i.title)}</strong>
+                </button>
+              </td>
               <td>${escapeHtml(i.phase || "—")}</td>
-              <td>${escapeHtml(i.status)}</td>
+              <td>${escapeHtml(issueStatusText(i.status))}</td>
               <td>${escapeHtml(memberName(i.created_by) || "—")}</td>
               <td>${escapeHtml(fmtDateTime(i.created_at))}</td>
               <td>
@@ -1488,6 +1500,11 @@ function renderIssues() {
                   <button class="ghost" data-edit-issue="${i.id}" ${canEditIssue(i) ? "" : "disabled"}>編輯</button>
                   <button class="ghost warn" data-delete-issue="${i.id}" ${canDeleteIssue(i) ? "" : "disabled"}>刪除</button>
                 </div>
+              </td>
+            </tr>
+            <tr id="issue-desc-${i.id}" style="display:none;">
+              <td colspan="6">
+                <div class="soft-note" style="white-space:pre-wrap;">${escapeHtml(i.description || "（無描述）")}</div>
               </td>
             </tr>
           `).join("") : `<tr><td colspan="6" class="empty">目前沒有 issue。</td></tr>`}
@@ -1545,7 +1562,7 @@ function renderUserManagement() {
                 <select data-role-user="${u.id}">
                   ${opts.map(r => `<option value="${r}" ${u.app_role===r?'selected':''}>${escapeHtml(roleText(r))}</option>`).join('')}
                 </select>
-                <button class="ghost" data-save-role="${u.id}">儲存</button>`}
+                <button class="ghost" data-save-role="${u.id}">儲存設定</button>`}
               </td>
             </tr>`;
           }).join('')}
@@ -1565,70 +1582,68 @@ function renderSetup() {
     <div class="card">
       <div class="section-title"><h3>系統操作說明</h3><span class="soft-note">提供主管、組長與組員快速了解日常操作流程。</span></div>
 
-      <h3>一、登入與專案切換</h3>
-      <ol class="list-mini">
-        <li>使用公司帳號登入系統。</li>
-        <li>登入後可於右上角選擇專案。</li>
-        <li>若沒有可操作專案，請由組長建立或將你加入該專案。</li>
-      </ol>
+<p>
+本系統提供完整的專案流程管理機制，從專案建立、任務執行到審核皆依流程進行，
+確保專案進度可控、責任明確且執行一致。
+</p>
 
-      <h3>二、角色說明</h3>
-      <ul class="list-mini">
-        <li><strong>管理員（admin）</strong>：管理全系統角色、建立專案、跨專案維護成員、可執行封存 / 結案 / 永久刪除與審核救援。</li>
-        <li><strong>主管（manager）</strong>：查看全部專案與角色管理，但不可刪除專案或永久變更資料。</li>
-        <li><strong>組長（leader）</strong>：建立專案、分派任務、指派 Owner、執行審核，不負責修改公司共用模板。</li>
-        <li><strong>組員（member）</strong>：依任務填寫資料、上傳附件與送審。</li>
-      </ul>
+<h4>專案流程</h4>
+<ul>
+  <li>專案建立後，系統會自動產生各階段任務。</li>
+  <li>任務依流程順序逐步開放，需完成前一階段方可進行下一階段。</li>
+  <li>每項任務皆可指派負責人，並由負責人執行與提交。</li>
+</ul>
 
-      <h3>三、專案流程</h3>
-      <ol class="list-mini">
-        <li>由組長建立新專案。</li>
-        <li>系統自動產生各階段（Phase）任務。</li>
-        <li>組長加入成員並指派每個任務的負責人（Owner）。</li>
-        <li>組員依序填寫、上傳、送審。</li>
-        <li>組長完成核准或退回。</li>
-      </ol>
+<h4>任務執行</h4>
+<ul>
+  <li>依任務內容進行資料填寫與文件上傳。</li>
+  <li>完成後提交審核，等待核准或退回修正。</li>
+</ul>
 
-      <h3>四、任務操作方式</h3>
-      <ul class="list-mini">
-        <li>進入「任務執行」頁面後，點選對應任務。</li>
-        <li>於 Input 區填寫任務前置資訊。</li>
-        <li>下載任務範本，填寫後再上傳回系統。</li>
-        <li>完成後上傳附件、補充說明並送審。</li>
-      </ul>
+<h4>審核機制</h4>
+<ul>
+  <li>任務需經審核後方可完成。</li>
+  <li>未通過審核的任務需修正後重新提交。</li>
+</ul>
 
-      <h3>五、模板使用方式</h3>
-      <ul class="list-mini">
-        <li><strong>admin / manager</strong> 可上傳、更新、移除公司共用任務範本。</li>
-        <li><strong>member</strong> 可下載範本、填寫內容並回傳成果。</li>
-        <li>模板由管理層統一維護，各專案使用同一套格式，避免版本不一致。</li>
-      </ul>
+<h4>權限概念</h4>
+<ul>
+  <li>系統依角色進行權限控管與任務分工。</li>
+  <li>不同角色可執行的操作與管理範圍有所不同。</li>
+</ul>
 
-      <h3>六、審核與鎖定規則</h3>
-      <ul class="list-mini">
-        <li>任務送審後，由組長進行核准或退回。</li>
-        <li>任務一旦核准，內容與附件將鎖定，不可再修改或刪除。</li>
-        <li>前一階段未完成時，下一階段組員不可填寫與上傳。</li>
-      </ul>
+<h4>注意事項</h4>
+<ul>
+  <li>請依任務流程順序執行，避免影響整體進度。</li>
+  <li>任務經核准後將無法再修改。</li>
+</ul>
 
-      <h3>七、注意事項</h3>
-      <ul class="list-mini">
-        <li>僅能編輯自己被指派的任務。</li>
-        <li>上傳檔案前請確認版本正確。</li>
-        <li>若無法操作，請先確認自己是否已被指派、任務是否已核准，或角色權限是否正確。</li>
-      </ul>
+<h4>常見問題</h4>
+<ul>
+  <li><strong>任務為什麼需要依序完成？</strong><br>
+  系統依專案流程設計，需完成前一階段任務後，下一階段才會開放，以確保專案品質與進度一致。</li>
 
-      <h3>八、常見問題</h3>
-      <ul class="list-mini">
-        <li><strong>為什麼我不能編輯任務？</strong> → 可能未被指派、前一階段未完成，或任務已核准。</li>
-        <li><strong>為什麼不能上傳範本？</strong> → 僅管理員與主管可上傳任務範本。</li>
-        <li><strong>專案資料會被刪除嗎？</strong> → 不會，專案完成後會保留紀錄供查詢。</li>
-      </ul>
+  <li><strong>任務送出後還可以修改嗎？</strong><br>
+  任務在送出後需經審核，若被退回可再次修改；經核准後則不可再變更。</li>
+
+  <li><strong>為什麼有些任務無法操作？</strong><br>
+  任務操作會依角色與負責人設定進行限制，僅限被指派人員於可執行階段進行操作。</li>
+
+  <li><strong>專案結案後還能修改資料嗎？</strong><br>
+  專案結案後資料將保留供查詢，但不再開放修改，以維持紀錄一致性。</li>
+</ul>
     </div>
   `;
 }
 
+function toggleIssueDesc(id) {
+  const el = document.getElementById(`issue-desc-${id}`);
+  if (!el) return;
+  el.style.display = el.style.display === "none" ? "table-row" : "none";
+}
+
 function bindRouteSpecificEvents() {
+
   document.querySelectorAll("[data-edit-member]").forEach(btn => btn.onclick = () => editMember(btn.dataset.editMember));
   document.querySelectorAll("[data-delete-member]").forEach(btn => btn.onclick = () => deleteMember(btn.dataset.deleteMember));
   const addMemberBtn = document.getElementById("btnAddMember");
@@ -1648,6 +1663,8 @@ function bindRouteSpecificEvents() {
   const btnUploadTemplate = document.getElementById('btnUploadTemplate');
   if (btnUploadTemplate) btnUploadTemplate.onclick = uploadTemplate;
   if (app.activeRoute === 'templates') loadTemplateLibrary();
+
+  document.querySelectorAll("[data-toggle-issue-desc]").forEach(btn => btn.onclick = () => toggleIssueDesc(btn.dataset.toggleIssueDesc));
 
   const btnCreateIssue = document.getElementById("btnCreateIssue");
   if (btnCreateIssue) btnCreateIssue.onclick = createIssue;
